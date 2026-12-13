@@ -1,6 +1,15 @@
 # Changelog
 All notable changes to this project are documented in this file since v0.1.8. The source code for most releases is available on [GitHub](https://github.com/mikekeith52/scalecast).
 
+## [0.21.4]
+### Added
+- Added util.temper_intervals() function
+### Changed
+- Refactored source code to improve efficiency and maintainability
+### Fixed
+- Added missing type hints to some methods
+- Enforcing return of certain types when missing on some methods
+
 ## [0.21.3] - 2026-08-08
 ### Added
 - Added `cilevel` parameter when initiating `Forecaster` or `MVForecaster` object
