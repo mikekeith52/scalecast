@@ -1,7 +1,7 @@
 # Changelog
 All notable changes to this project are documented in this file since v0.1.8. The source code for most releases is available on [GitHub](https://github.com/mikekeith52/scalecast).
 
-## [0.21.4] - 2026-12-13
+## [0.21.5] - 2026-12-13
 ### Added
 - Added util.temper_intervals() function
 ### Changed
@@ -9,6 +9,12 @@ All notable changes to this project are documented in this file since v0.1.8. Th
 ### Fixed
 - Added missing type hints to some methods
 - Enforcing return of certain types when missing on some methods
+
+## [0.21.4] - 2026-10-12
+### Added
+- Created ModelHistory class and replaced all history storing with this object
+### Changed
+### Fixed
 
 ## [0.21.3] - 2026-08-08
 ### Added
