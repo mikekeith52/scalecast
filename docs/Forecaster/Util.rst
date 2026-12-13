@@ -59,3 +59,7 @@ overwrite_forecast_intervals()
 plot_reduction_errors()
 -----------------------------
 .. autofunction:: scalecast.util.plot_reduction_errors
+
+temper_intervals()
+-----------------------------
+.. autofunction:: scalecast.util.temper_intervals

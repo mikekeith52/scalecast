@@ -1,7 +1,7 @@
 import pandas_datareader as pdr
 from scalecast.Forecaster import Forecaster
 from scalecast.auxmodels import mlp_stack, auto_arima
-from scalecast.util import metrics, infer_apply_Xvar_selection
+from scalecast.util import metrics, infer_apply_Xvar_selection, temper_intervals
 from scalecast.classes import AR, MetricStore
 import matplotlib.pyplot as plt
 import pickle
@@ -190,6 +190,9 @@ def test_modeling():
             f.export_validation_grid(models[0] + '_cv').to_excel('../../validation_grid.xlsx',index=False)
             with open('../../f.pckl','wb') as pckl:
                 pickle.dump(f,pckl)
+
+            f_dict = {'test':f}
+            f_dict = temper_intervals(f_dict)
 
 def test_transfer_modeling():
     df_new = pdr.get_data_fred(

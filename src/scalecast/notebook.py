@@ -16,7 +16,7 @@ def results_vis(
     """ Visualize the forecast results from many different Forecaster objects leveraging Jupyter widgets.
 
     Args:
-        f_dict (dict[str,Forecaster]): Dictionary of forcaster objects.
+        f_dict (dict[str,Forecaster]): Dictionary of Forcaster objects. Key is the series label and is optional.
             Works best if two or more models have been evaluated in each dictionary value.
         plot_type (str): One of {"forecast","test"}. Default "forecast".
             The type of results to visualize.

@@ -39,6 +39,8 @@ if TYPE_CHECKING:
 
 # descriptive errors
 
+NOT_IMPLEMENTED = 'Method not implemented for type {}'
+
 class ForecastError(Exception):
     pass
 
@@ -120,8 +122,7 @@ class Forecaster_parent:
         logging.basicConfig(filename="warnings.log", level=logging.WARNING)
 
     def _clear_the_deck(self):
-        """ deletes the following attributes to prepare a new forecast:
-            'univariate','fitted_values','regr','X','feature_importance','summary_stats','models','weights'
+        """ deletes object attributes to prepare a new forecast
         """
         for attr in (
             "fitted_values",
@@ -138,15 +139,13 @@ class Forecaster_parent:
             "ymin",
             "ymax",
         ):
-            try:
-                delattr(self, attr)
-            except AttributeError:
-                pass
+            if hasattr(self,attr):
+                delattr(self,attr)
 
     def n_actuals(self):
         """ Returns the number of actual observations in the object.
         """
-        match self.y:
+        match self.y: # have to use this pattern because there are situations where the objects are empty shells and you have to measure observations differently
             case dict():
                 return len(self.current_dates)
             case _:
@@ -272,6 +271,7 @@ class Forecaster_parent:
                         self.future_xreg[c] = v
                 for c in [d for d in all_dummies if d not in self.future_xreg.keys()]:
                     self.future_xreg[c] = [0] * len(self.future_dates)
+        return self
 
     def add_time_trend(self, called:str="t") -> Self:
         """ Adds a time trend from 1 to length of the series + the forecast horizon as a current and future Xvar.
@@ -321,16 +321,19 @@ class Forecaster_parent:
         """
         transfer_to_model = model if transfer_to_model is None else transfer_to_model
         self.history[transfer_to_model]['CILevel'] = transfer_from.history[model]['CILevel']
-        try:
-            ci_range = (
-                transfer_from.history[model]['UpperCI'][-1] - 
-                transfer_from.history[model]['Forecast'][-1]
-            ) # assume default naive confidence interval
-        except KeyError: # mvforecaster
-            ci_range = {
-                k:v[-1] - transfer_from.history[model]['Forecast'][k][-1]
-                for k, v in transfer_from.history[model]['UpperCI'].items()
-            }
+        match type(self).__name__:
+            case 'Forecaster':
+                ci_range = (
+                    transfer_from.history[model]['UpperCI'][-1] - 
+                    transfer_from.history[model]['Forecast'][-1]
+                ) # assume default naive confidence interval
+            case 'MVForecaster':
+                ci_range = {
+                    k:v[-1] - transfer_from.history[model]['Forecast'][k][-1]
+                    for k, v in transfer_from.history[model]['UpperCI'].items()
+                }
+            case i:
+                raise NotImplementedError(NOT_IMPLEMENTED.format(i))
         self._set_cis(
             "UpperCI",
             "LowerCI",
@@ -409,19 +412,22 @@ class Forecaster_parent:
             models = [m for m, v in self.history.items() if v[determine_best_by]]
         
         metrics = {m:self.history[m][determine_best_by] for m in models if self.history[m][determine_best_by]}
-        if not self.determine_if_MVForecaster():
-            sunk_metrics = metrics
-        else:
-            sunk_metrics = {}
-            optimizer_func = self.optimizer_funcs[self.optimize_on]
-            for model, metric in metrics.items():
-                match metric:
-                    case dict():
-                        metric_array = list(metric.values())
-                        new_metric = EvaluatedMetric(store=metric_array[0].store,score=optimizer_func([m.score for m in metric_array]))
-                    case _:
-                        new_metric = metric
-                sunk_metrics[model] = new_metric
+        match type(self).__name__:
+            case 'Forecaster':
+                sunk_metrics = metrics
+            case 'MVForecaster':
+                sunk_metrics = {}
+                optimizer_func = self.optimizer_funcs[self.optimize_on]
+                for model, metric in metrics.items():
+                    match metric:
+                        case dict():
+                            metric_array = list(metric.values())
+                            new_metric = EvaluatedMetric(store=metric_array[0].store,score=optimizer_func([m.score for m in metric_array]))
+                        case _:
+                            new_metric = metric
+                    sunk_metrics[model] = new_metric
+            case i:
+                raise NotImplementedError(NOT_IMPLEMENTED.format(i))
 
         parsed_metrics = self.parse_labeled_metrics(sunk_metrics)
         return list(parsed_metrics.keys())
@@ -756,6 +762,7 @@ class Forecaster_parent:
         >>> f.drop_Xvars('t','t^0.5')
         """
         self.drop_regressors(*args,raise_error=raise_error)
+        return self
 
     def drop_all_Xvars(self) -> Self:
         """ Drops all regressors.
@@ -805,11 +812,13 @@ class Forecaster_parent:
         >>> f.set_estimator('stacking')
         >>> f.manual_forecast(...)
         """
-        is_MVForecaster = self.determine_if_MVForecaster()
-        if is_MVForecaster:
-            interpreted_model = SKLearnMV
-        else:
-            interpreted_model = SKLearnUni
+        match type(self).__name__:
+            case 'MVForecaster':
+                interpreted_model = SKLearnMV
+            case 'Forecaster':
+                interpreted_model = SKLearnUni
+            case i:
+                raise NotImplementedError(NOT_IMPLEMENTED.format(i))
         
         self.estimators.item_list.append(Estimator(name=called,imported_model=imported_module,interpreted_model=interpreted_model))
         return self
@@ -1018,10 +1027,14 @@ class Forecaster_parent:
             preds = self.predict()
             if predict_fitted:
                 fvs = self.predict_fitted_vals()
-            elif self.determine_if_MVForecaster():
-                fvs = {k:[] for k in self.y}
             else:
-                fvs = []
+                match type(self).__name__:
+                    case 'MVForecaster':
+                        fvs = {k:[] for k in self.y}
+                    case 'Forecaster':
+                        fvs = []
+                    case i:
+                        raise NotImplementedError(NOT_IMPLEMENTED.format(i))
         except:
             if self.call_me in self.history:
                 self.history.pop(self.call_me)
@@ -1598,17 +1611,14 @@ class Forecaster_parent:
                 'Cannot test models when test_length is 0.'
                 ' Call f.set_test_length() to generate a test-set for this object.'
             )
-
-        is_Forecaster = not self.determine_if_MVForecaster()
         call_me = self.estimator if call_me is None else call_me
-
-        if is_Forecaster:
-            actuals:list[float] = self.y.to_list()[-self.test_length:]
-        else:
-            actuals:list[list[float]] = [
-                v.to_list()[-self.test_length:]
-                for _, v in self.y.items()
-            ]
+        match type(self).__name__:
+            case 'Forecaster':
+                actuals:list[float] = self.y.to_list()[-self.test_length:]
+            case 'MVForecaster':
+                actuals:list[list[float]] = [v.to_list()[-self.test_length:] for _, v in self.y.items()]
+            case i:
+                raise NotImplementedError(NOT_IMPLEMENTED.format(i))
 
         already_existed = False
         if call_me not in self.history:
@@ -1647,18 +1657,29 @@ class Forecaster_parent:
         self.call_me = call_me
         self.history[call_me]['TestSetLength'] = self.test_length
         self.history[call_me]['TestSetPredictions'] = fcst
-        self.history[call_me]['TestSetActuals'] = actuals if is_Forecaster else {k :actuals[i] for i, k in enumerate(fcst.keys())}
+
+        match type(self).__name__:
+            case 'Forecaster':
+                self.history[call_me]['TestSetActuals'] = actuals
+            case 'MVForecaster':
+                self.history[call_me]['TestSetActuals'] = {k :actuals[i] for i, k in enumerate(fcst.keys())}
+            case i:
+                raise NotImplementedError(NOT_IMPLEMENTED.format(i))
 
         if self.cis is True:
             self._check_right_test_length_for_cis(self.cilevel)
             test_preds = self.history[call_me]['TestSetPredictions']
             test_actuals = self.history[call_me]['TestSetActuals']
-            if is_Forecaster:
-                test_resids = np.array([p - a for p, a in zip(test_preds,test_actuals)])
-                ci_range = np.percentile(np.abs(test_resids), 100 * self.cilevel)
-            else:
-                test_resids = {k:np.array(p) - np.array(test_actuals[k]) for k, p in test_preds.items()}
-                ci_range = {k:np.percentile(np.abs(r), 100 * self.cilevel) for k,r in test_resids.items()}
+
+            match type(self).__name__:
+                case 'Forecaster':
+                    test_resids = np.array([p - a for p, a in zip(test_preds,test_actuals)])
+                    ci_range = np.percentile(np.abs(test_resids), 100 * self.cilevel)
+                case 'MVForecaster':
+                    test_resids = {k:np.array(p) - np.array(test_actuals[k]) for k, p in test_preds.items()}
+                    ci_range = {k:np.percentile(np.abs(r), 100 * self.cilevel) for k,r in test_resids.items()}
+                case i:
+                    raise NotImplementedError(NOT_IMPLEMENTED.format(i))
 
             self.history[call_me]['ci_range'] = ci_range
             self._set_cis(
@@ -1672,20 +1693,15 @@ class Forecaster_parent:
 
         for met, value in zip(self.determine_best_by.metrics,self.determine_best_by.values):
             if value.startswith('TestSet'):
-                if is_Forecaster:
-                    self.history[call_me][value] = EvaluatedMetric(score=met.eval_func(actuals,fcst),store=met)
-                else:
-                    self.history[call_me][value] = {k:EvaluatedMetric(score=met.eval_func(actuals[i],fcst[k]),store=met) for i, k in enumerate(fcst.keys())}
+                match type(self).__name__:
+                    case 'Forecaster':
+                        self.history[call_me][value] = EvaluatedMetric(score=met.eval_func(actuals,fcst),store=met)
+                    case 'MVForecaster':
+                        self.history[call_me][value] = {k:EvaluatedMetric(score=met.eval_func(actuals[i],fcst[k]),store=met) for i, k in enumerate(fcst.keys())}
+                    case i:
+                        raise NotImplementedError(NOT_IMPLEMENTED.format(i))
 
         return self
-    
-    def determine_if_MVForecaster(self):
-        """ Determines if the object is a Forecater of MVForecaster type by checking if the y attribute is a dictionary (MVForecaster) or a Series (Forecaster).
-        
-        Returns:
-            bool: True if the object is an MVForecaster, False if it is a Forecaster.
-        """
-        return isinstance(self.y,dict)
 
     def tune(self, dynamic_tuning:DynamicTesting=False,set_aside_test_set:bool=True) -> Self:
         """ Tunes the specified estimator using an ingested grid (ingests a grid from Grids.py with same name as 
@@ -1776,8 +1792,7 @@ class Forecaster_parent:
         """
         if not hasattr(self, "grid"):
             self.ingest_grid(self.estimator)
-
-        is_Forecaster = not self.determine_if_MVForecaster()
+        
         rolling = bool(rolling)
         k = int(k)
         _developer_utils.descriptive_assert(k >= 1, ValueError, f"k must be at least 1, got {k}.")
@@ -1785,10 +1800,15 @@ class Forecaster_parent:
         f1.eval_cis(False)
         if not set_aside_test_set:
             f1.set_test_length(0)
-        if is_Forecaster:
-            usable_obs = len(f1.y) - f1.test_length
-        else:
-            usable_obs = len(f1.y[f1.names[0]]) - f1.test_length
+
+        match type(self).__name__:
+            case 'Forecaster':
+                usable_obs = len(f1.y) - f1.test_length
+            case 'MVForecaster':
+                usable_obs = len(f1.y[f1.names[0]]) - f1.test_length
+            case i:
+                raise NotImplementedError(NOT_IMPLEMENTED.format(i))
+        
         if test_length is None:
             test_length = usable_obs // (k + 1)
         if train_length is None:
@@ -1804,26 +1824,41 @@ class Forecaster_parent:
             val_chop = test_length + space_between_sets * i
             ttl_chop = val_chop + f1.test_length
             if -ttl_chop + test_length == 0 and i == 0: # -ttl_chop + test_length can equal 0 on the first iteration, in which case, we want the following behavior
-                if is_Forecaster:
-                    actuals = f1.y.to_list()[-ttl_chop:]
-                else:
-                    actuals = [
-                        f1.y[k].to_list()[-ttl_chop:]
-                        for k in f1.y
-                    ]
+                match type(self).__name__:
+                    case 'Forecaster':
+                        actuals = f1.y.to_list()[-ttl_chop:]
+                    case 'MVForecaster':
+                        actuals = [
+                            f1.y[k].to_list()[-ttl_chop:]
+                            for k in f1.y
+                        ]
+                    case i:
+                        raise NotImplementedError(NOT_IMPLEMENTED.format(i))
             else: 
-                if is_Forecaster:
-                    actuals = f1.y.to_list()[-ttl_chop:(-ttl_chop + test_length)]
-                else:
-                    actuals = [
-                        f1.y[k].to_list()[-ttl_chop:(-ttl_chop + test_length)]
-                        for k in f1.y
-                    ]
-            err_message = f'Something went wrong with determining set lengths. Should be {test_length}.'
-            if is_Forecaster:
-                assert len(actuals) == test_length,err_message + f' Got {len(actuals)}.'
-            else:
-                assert np.all([len(a) == test_length for a in actuals]),err_message
+                match type(self).__name__:
+                    case 'Forecaster':
+                        actuals = f1.y.to_list()[-ttl_chop:(-ttl_chop + test_length)]
+                    case 'MVForecaster':
+                        actuals = [
+                            f1.y[k].to_list()[-ttl_chop:(-ttl_chop + test_length)]
+                            for k in f1.y
+                        ]
+                    case i:
+                        raise NotImplementedError(NOT_IMPLEMENTED.format(i))
+            
+            err_message = (
+                f'Something went wrong with determining set lengths. Should be {test_length}. '
+                'You probably tried to set a test length that was larger than the total number of available observations.'
+            )
+            
+            match type(self).__name__:
+                case 'Forecaster':
+                    assert len(actuals) == test_length,err_message + f' Got {len(actuals)}.'
+                case 'MVForecaster':
+                    assert np.all([len(a) == test_length for a in actuals]),err_message
+                case i:
+                    raise NotImplementedError(NOT_IMPLEMENTED.format(i))
+            
             f2 = copy.deepcopy(f1)
             f2.chop_from_front(ttl_chop,fcst_length=test_length)
             f2.actuals = actuals
@@ -1832,16 +1867,17 @@ class Forecaster_parent:
             if verbose:
                 if i == 0:
                     print(f'Num hyperparams to try for the {self.estimator} model: {len(grid)}.')
-                if is_Forecaster:
-                    print(
-                        f'Fold {i}: Train size: {len(f2.y)} ({f2.current_dates.min()} - {f2.current_dates.max()}). '
-                        f'Test Size: {len(f2.actuals)} ({f2.future_dates.min()} - {f2.future_dates.max()}). '
-                    )
-                else:
-                    print(
-                        f'Fold {i}: Train size: {len(f2.y[f2.names[0]])} ({f2.current_dates.min()} - {f2.current_dates.max()}). '
-                        f'Test Size: {len(f2.actuals[0])} ({f2.future_dates.min()} - {f2.future_dates.max()}). '
-                    )
+                match type(self).__name__:
+                    case 'Forecaster':
+                        print(
+                            f'Fold {i}: Train size: {len(f2.y)} ({f2.current_dates.min()} - {f2.current_dates.max()}). '
+                            f'Test Size: {len(f2.actuals)} ({f2.future_dates.min()} - {f2.future_dates.max()}). '
+                        )
+                    case 'MVForecaster':
+                        print(
+                            f'Fold {i}: Train size: {len(f2.y[f2.names[0]])} ({f2.current_dates.min()} - {f2.current_dates.max()}). '
+                            f'Test Size: {len(f2.actuals[0])} ({f2.future_dates.min()} - {f2.future_dates.max()}). '
+                        )
 
             for h, hp in enumerate(grid):
                 try:
@@ -1852,13 +1888,16 @@ class Forecaster_parent:
                         bank_history=False,
                         predict_fitted=False,
                     )
-                    if is_Forecaster:
-                        fcst = f2.forecast[:]
-                        evaluated_metric = func(actuals,fcst)
-                    else:
-                        fcst = [v[:] for _, v in f2.forecast.items()]
-                        evaluated_metrics = [func(a,f) for a, f in zip(actuals,fcst)]
-                        evaluated_metric = self.optimizer_funcs[self.optimize_on](evaluated_metrics) # mean, particular series, etc.
+                    match type(self).__name__:
+                        case 'Forecaster':
+                            fcst = f2.forecast[:]
+                            evaluated_metric = func(actuals,fcst)
+                        case 'MVForecaster':
+                            fcst = [v[:] for _, v in f2.forecast.items()]
+                            evaluated_metrics = [func(a,f) for a, f in zip(actuals,fcst)]
+                            evaluated_metric = self.optimizer_funcs[self.optimize_on](evaluated_metrics) # mean, particular series, etc.
+                        case i:
+                            raise NotImplementedError(NOT_IMPLEMENTED.format(i))
                 except (TypeError,ForecastError):
                     raise
                 except Exception as e:

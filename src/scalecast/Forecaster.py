@@ -1754,7 +1754,7 @@ class Forecaster(Forecaster_parent):
         self.current_xreg = {k:v.iloc[-n:].reset_index(drop=True) for k, v in self.current_xreg.items()}
         return self
 
-    def get_regressor_names(self):
+    def get_regressor_names(self) -> list[str]:
         """ Gets the regressor names stored in the object.
 
         Returns:
@@ -1765,7 +1765,7 @@ class Forecaster(Forecaster_parent):
         """
         return [k for k in self.current_xreg.keys()]
 
-    def get_freq(self):
+    def get_freq(self) -> str:
         """ Gets the pandas inferred date frequency.
         
         Returns:
@@ -1775,7 +1775,7 @@ class Forecaster(Forecaster_parent):
         """
         return self.freq
 
-    def validate_regressor_names(self):
+    def validate_regressor_names(self) -> Self:
         """ Validates that all regressor names exist in both current_xregs and future_xregs.
         Raises an error if this is not the case.
         """
@@ -1792,6 +1792,7 @@ class Forecaster(Forecaster_parent):
                 f"The following regressors are in current_xreg but not future_xreg: {case1}\n"
                 f"The following regressors are in future_xreg but not current_xreg: {case2}",
             )
+        return self
 
     def plot(
         self, 
