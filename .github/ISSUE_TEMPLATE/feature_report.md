@@ -1,13 +1,10 @@
 ---
 name: Feature Request (Existing Package)
-about: Propose a new feature, enhancement, or API addition to an existing package
+about: Propose a new feature, enhancement, or API addition
 title: "[FEAT]: "
 labels: feature
 assignees: ""
 ---
-
-## Target Package
-- **Package Name:** <!-- e.g., org_clients, org_logging -->
 
 ## Problem Statement
 What problem are you trying to solve? Describe the limitation or friction in the current API.
