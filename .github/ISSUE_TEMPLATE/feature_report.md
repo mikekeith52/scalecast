@@ -1,5 +1,5 @@
 ---
-name: Feature Request (Existing Package)
+name: Feature Request
 about: Propose a new feature, enhancement, or API addition
 title: "[FEAT]: "
 labels: feature
