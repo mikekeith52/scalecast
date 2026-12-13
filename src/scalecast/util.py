@@ -2,7 +2,8 @@ from __future__ import annotations
 from ._utils import _developer_utils, boxcox_tr, boxcox_re
 from .types import ConfInterval, AvailableModel, DefaultMetric, TryTransformations, NonNegativeInt, DatetimeLike, FFillOption, PositiveInt
 from .Metrics import Metrics as metrics
-from .classes import EvaluatedMetric, AR
+from .classes import EvaluatedMetric, AR, DetermineBestBy
+from .types import ConfInterval
 import matplotlib.pyplot as plt
 from matplotlib.axes import Axes
 import seaborn as sns
@@ -1358,3 +1359,110 @@ def gen_rnn_grid(
         hps['layers_struct'].append(layer)
 
     return hps
+
+def temper_intervals(
+    f_dict:dict[str,Forecaster],
+    metric_selector:DetermineBestBy = 'TestSetRMSE',
+    unevaluated_metric_error:Literal['ignore','raise','warn'] = 'raise',
+    model_overrides:Optional[dict[str,str]]=None,
+    alpha:ConfInterval = .05,
+) -> dict[str,Forecaster]:
+    """ Calibrates and tempers forecast intervals for related series by evaluating error correlation across series. Only applies the intervals to one evaluated model in each passed Forecaster object.
+    This function can also be used for applying confidence intervals for an alpha that is not supported by the test-set length in a given Forecaster object.
+
+    Args:
+        f_dict (dict[str,Forecaster]): Dictionary of Forcaster objects. Key is the series label and is optional.
+        metric_selector (str): Default TestSetRMSE. 
+            The metric that is used to select the best evaluated model if not overriden using the `model_overrides` arg.
+        unevaluated_metric_error (str): One of {'ignore','raise','warn'}. Default 'raise.
+            What to do if the selected metric has not been evaluated in the given Forecaster object.
+        model_overrides (dict[str,str]): Optional. Passed overrides to manually select a given model.
+            Each key must match a key in the dict passed to f_dict or it will be ignored.
+            Value is the name of the model to manually apply. An error is raised if the model does not exist inside the Forecaster object.
+        alpha (float): Default 0.05. 
+            1 minus the desired coverage percentage of the applied interval. Default evaluates 95% intervals. 
+    
+    Raises:
+        AttributeError: If the Forecaster does not have the desired metric evaluated and unevaluated_metric_error is 'raise'.
+    
+    Returns:
+        dict[str,Forecaster]: The dictionary of Forecaster objects with the intervals re-applied to the selected models.
+    """
+    f_dict = copy.deepcopy(f_dict)
+
+    y_calib = []
+    y_pred_calib = []
+    fcsts = []
+
+    selected_models = {}
+
+    if not model_overrides:
+        model_overrides = {}
+
+    ignore_interval_keys = []
+    for k, f in f_dict.items():
+        try:
+            ordered_models = f.order_fcsts(determine_best_by=metric_selector)
+        except AttributeError:
+            match unevaluated_metric_error:
+                case i if i in ['ignore','warn']:
+                    if i == 'warn':
+                        warnings.warn(f'Cannot temper intervals on {k} because {metric_selector} was not evaluated.')
+                    ignore_interval_keys.append(k)
+                    continue # if metric doesn't exist, don't apply any new confidence intervals
+                case 'raise':
+                    raise
+                case i:
+                    raise ValueError(f'Unrecognized value passed to unevaluated_metric_error. Got {i}.')
+        
+        selected_model = model_overrides.get(k,ordered_models[0])
+        selected_models[k] = selected_model
+        y_calib.append(f.history[selected_model]['TestSetActuals'])
+        y_pred_calib.append(f.history[selected_model]['TestSetPredictions'])
+        fcsts.append(f.history[selected_model]['Forecast'])
+
+    
+    y_calib = np.array(y_calib).T
+    y_pred_calib = np.array(y_pred_calib).T
+    fcsts = np.array(fcsts).T
+
+    N_calib, K = y_calib.shape
+
+    residuals_calib = y_calib - y_pred_calib
+    abs_residuals_calib = np.abs(residuals_calib)
+
+    q_level = np.ceil((N_calib + 1) * (1 - alpha)) / N_calib
+    q_level = min(q_level, 1.0)
+
+    q_individual = np.quantile(abs_residuals_calib, q_level, axis=0)
+
+    test_sum_pred = np.sum(fcsts, axis=1)
+
+    naive_sum_half_width = np.sum(q_individual)
+
+    std_individual = np.std(residuals_calib, axis=0, ddof=1)
+
+    aggregate_residuals = np.sum(residuals_calib, axis=1)
+    std_aggregate = np.std(aggregate_residuals, ddof=1)
+
+    gamma = std_aggregate / np.sum(std_individual)
+
+    tempered_sum_half_width = gamma * naive_sum_half_width
+
+    weight_vectors = q_individual / np.sum(q_individual)
+    allocated_half_widths = weight_vectors * tempered_sum_half_width
+
+    tempered_indiv_lower = fcsts - allocated_half_widths[:fcsts.shape[1]]
+    tempered_indiv_upper = fcsts + allocated_half_widths[:fcsts.shape[1]]
+
+    i = 0
+    for k, f in f_dict.items():
+        if k not in ignore_interval_keys:
+            selected_model = selected_models[k]
+            f.best_model = selected_model
+            f.gamma = gamma
+            f.history[selected_model]['UpperCI'] = tempered_indiv_upper[:,i]
+            f.history[selected_model]['LowerCI'] = tempered_indiv_lower[:,i]
+            i+=1
+
+    return f_dict
