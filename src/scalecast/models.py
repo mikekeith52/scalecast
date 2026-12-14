@@ -510,7 +510,8 @@ class NeuralForecast:
             Self
         """
         from neuralforecast import NeuralForecast
-        df = pd.DataFrame({'y':y.copy(),'ds':self.f.current_dates.copy()})
+        df = pd.DataFrame({'y':y.to_list(),'ds':self.f.current_dates.to_list()})
+
         df['unique_id'] = 'scalecast'
         for i, x in enumerate(self.Xvars):
             df[x] = X[:,i]
