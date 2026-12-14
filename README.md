@@ -297,7 +297,7 @@ Please note that the optional dependencies may not be tested before new releases
 - [Notebook 2](https://github.com/mikekeith52/scalecast-examples/blob/main/transfer_learning/transfer_learning_tf.ipynb)
 
 ## Contributing
-- [Contributing.md](https://github.com/mikekeith52/scalecast/blob/main/Contributing.md)
+- [Contributing.md](./Contributing.md)
 - Want something that's not listed? Open an [issue](https://github.com/mikekeith52/scalecast/issues/new)!  
 
 ## How to cite scalecast
