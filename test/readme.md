@@ -41,8 +41,8 @@ If the resulting `error.log` file is free of errors, the test was successful.
 From root:
 
 ```bash
-rm -rf dist build *.egg-info
+rm dist/*
 uv run python -m build
-twine check dist/*
-twine upload dist/*
+uv run twine check dist/*
+uv run twine upload dist/*
 ```

@@ -124,6 +124,7 @@ def test_modeling():
             'hwes',
             'rnn',
             'lstm',
+            'nbeats',
         )
 
         f.tune_test_forecast(

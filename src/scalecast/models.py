@@ -1,7 +1,7 @@
 from __future__ import annotations
 from ._utils import _developer_utils
 from .util import find_seasonal_length
-from .typing_utils import ScikitLike, NormalizerLike
+from .typing_utils import ScikitLike, NeuralForecastLike, NormalizerLike
 from .types import (
     DynamicTesting, 
     XvarValues, 
@@ -25,7 +25,7 @@ class SKLearnUni:
         f (Forecaster): The Forecaster object storing the actual series and associated dates.
         model (Scikit-learn API Estimator): The imported scikit-learn API regression estimator/class (such as LinearRegressor or XGBRegressor).
         dynamic_testing (bool or int): Whether to dynamically test the model or how many steps. Ignored when test_set_actuals not specified.
-        Xvars (list[str]): List of regressors to use from the passed Forecaster object.
+        Xvars (list[str]): List of regressors to use from the passed Forecaster object. Default uses all regressors.
         normalizer (NormalizerLike): Default 'minmax'. The label of the normalizer to use.
         test_set_actuals (list[float]): Optional. Test-set actuals to use for testing the model. This enables the dynamic_testing option.
         **kwargs: Passed to the scikit-learn model passed to model.
@@ -418,6 +418,143 @@ class SKLearnMV:
         """
         self.fit(X,y)
         return self.predict(X)
+
+class NeuralForecast:
+    def __init__(
+        self,
+        f:'Forecaster', 
+        model:NeuralForecastLike, 
+        Xvars:XvarValues = None, 
+        lags:PositiveInt|Literal['auto']='auto', # auto will select the highest AR term in the Forecaster object
+        test_set_actuals:Optional[list[float]]=None,
+        
+        **kwargs:Any, # h and input_size will already be specified
+    ):
+        """ Model class that supports any neuralforecast API estimator for univariate forecasting.
+
+        Args:
+            f (Forecaster): The Forecaster object storing the actual series and associated dates.
+            model (neuralforecast API Estimator): The imported neuralforecast estimator/class (such as NBEATSx or NHITS).
+            Xvars (list[str]): Default None. List of regressors to use from the passed Forecaster object. Default uses no exogenous regressors.
+            lags (int or 'auto'): The number of lags to use to train the model. Needs to be at least one. 
+                Default takes the max number of lags already loaded in the Forecaster object.
+            test_set_actuals (list[float]): Optional. Test-set actuals to use for testing the model.
+            **kwargs: Passed to the neuralforecast model passed to model. Parameters `h` and `input_size` will automatically be specified.
+        """
+        self.f = f
+        self.current_actuals = f.y.to_list()
+        self.test_set_actuals = test_set_actuals
+        self.Xvars = self._parse_Xvars(Xvars)
+        self.lags = self._parse_lags(lags)
+
+        if self.Xvars:
+            futr_exog_list = {'futr_exog_list':self.Xvars}
+            kwargs = kwargs|futr_exog_list
+
+        self.regr = model(h=len(self.f.future_dates), input_size=self.lags, **kwargs)
+
+    def _parse_Xvars(self, Xvars):
+        match Xvars:
+            case 'all':
+                return [x for x in self.f.current_xreg if not isinstance(x,AR)]
+            case None:
+                return []
+            case _:
+                return list(Xvars)
+
+    def _parse_lags(self, lags) -> int:
+        match lags:
+            case int():
+                if lags <= 0:
+                    raise ValueError(f'Lags must greater than 0. Got {self.lags}.')
+                return lags
+            case 'auto':
+                lag_orders = [x.lag_order for x in self.f.current_xreg if isinstance(x,AR)]
+                if lag_orders:
+                    return max(lag_orders)
+                else:
+                    raise ValueError(
+                        f"{self.model.__name__} cannot accept 0 lags as input. "
+                        "You need to either explicitly specify the lags argument as a positive int when initiating the model "
+                        "or add AR terms to the Forecaster object when using the default lags = 'auto'."
+                    )
+            case i:
+                raise ValueError(f'Unregognized argument passed to lags: {i}')
+
+    def generate_current_X(self) -> np.ndarray:
+        """ Returns the matrix of the current input exogenous variables.
+            If no regressors specified using the Xvars paramater, returns None.
+        """
+        if self.Xvars:
+            return np.array([self.f.current_xreg[x].values.copy() for x in self.Xvars]).T
+        return None
+
+    def generate_future_X(self) -> np.ndarray:
+        """ Returns the matrix of the future input exogenous variables. 
+            If no regressors specified using the Xvars paramater, returns None.
+        """
+        if self.Xvars:
+            return np.array([np.array(self.f.future_xreg[x][:]) for x in self.Xvars]).T
+        return None
+
+    @_developer_utils.log_warnings
+    def fit(self, X: np.ndarray, y: np.ndarray, **fit_params: Any) -> Self:
+        """ Fits the estimator.
+
+        Args:
+            X (np.ndarray): The input data.
+            y (np.ndarray): The observed actuals.
+            **fit_params: Passed to the .fit() method from the neuralforecast model.
+
+        Returns:
+            Self
+        """
+        from neuralforecast import NeuralForecast
+        df = pd.DataFrame({'y':y.copy(),'ds':self.f.current_dates.copy()})
+        df['unique_id'] = 'scalecast'
+        for i, x in enumerate(self.Xvars):
+            df[x] = X[:,i]
+
+        nf = NeuralForecast(models=[self.regr], freq=self.f.freq, **fit_params)
+        nf.fit(df=df)
+        self.regr = nf
+        return self
+    
+    def predict(self, X: np.ndarray, in_sample:bool=False, **kwargs: Any) -> list[float]:
+        """ Makes predictions.
+
+        Args:
+            X (np.ndarray): The input data.
+            in_sample (bool): Default False. If True, returns fitted values with a one-step ahead forecast.
+            **predict_params: Passed to the estimator's predict() method.
+        
+        Returns:
+            list[float]: The predictions.
+        """
+        if in_sample:
+            preds = self.regr.predict_insample(step_size=len(self.f.future_dates),**kwargs)
+        else:
+            df = pd.DataFrame({'ds':self.f.future_dates.copy()})
+            df['unique_id'] = 'scalecast'
+            for i, x in enumerate(self.Xvars):
+                df[x] = X[:,i]
+            
+            preds = self.regr.predict(futr_df=df,**kwargs)
+
+        return preds.iloc[:,-1].to_list()
+
+    def fit_predict(self, X: np.ndarray, y: np.ndarray) -> list[float]:
+        """ Runs fit and predict methods, returning predictions.
+
+        Args:
+            X (np.ndarray): The input data.
+            y (np.ndarray): The observed actuals.
+
+        Returns:
+            list[float]: The predictions.
+        """
+        self.fit(X,y)
+        return self.predict(X)
     
 class VECM:
     """ Forecasts using a vector error-correction model (multivariate forecaster).
@@ -430,7 +567,7 @@ class VECM:
             If a list of ints, only the lags in the list are added.
             If dict, key is a series name and value is int or list of ints that follows the behavior descrbied above, but only targeting passed series.
         Xvars (list[str]): List of exogenous regressors to use from the passed Forecaster object. If unspecified, no regressors are used.
-        test_set_actuals (list[float]): Optional. Test-set actuals to use for testing the model. This enables the dynamic_testing option.
+        test_set_actuals (list[float]): Optional. Test-set actuals to use for testing the model.
         lags (int): The number of lags from each series to use in the model.
         coint_rank (int): Cointegration rank.
         deterministic (str): One of {"n", "co", "ci", "lo", "li"}. Default "n".

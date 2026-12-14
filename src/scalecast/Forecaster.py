@@ -420,8 +420,8 @@ class Forecaster(Forecaster_parent):
         Returns:
             Self
 
-        >>> f.add_ar_terms(4) # adds four lags of y called 'AR1' - 'AR4' to predict with
-        >>> f.add_ar_terms([4]) # adds the fourth lag called 'AR4' to predict with
+        >>> f.add_ar_terms(4) # adds four lags of y to predict with
+        >>> f.add_ar_terms([4]) # adds the fourth lag of y to predict with
         """
         #self._validate_future_dates_exist()
         match n:

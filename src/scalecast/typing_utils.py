@@ -3,12 +3,21 @@ import numpy as np
 if TYPE_CHECKING:
     from .Forecaster import Forecaster
     from .MVForecaster import MVForecaster
+    import pandas as pd
+    import polars as pl
 
 class ScikitLike(Protocol):
     def fit(self, X: np.ndarray, y: np.ndarray, **kwargs: Any) -> Self:
         pass
     
     def predict(self, X: np.ndarray, **kwargs: Any) -> np.ndarray:
+        pass
+
+class NeuralForecastLike(Protocol):
+    def fit(self, df:'pd.DataFrame', **kwargs:Any) -> Self:
+        pass
+
+    def predict(self, df:'pd.DataFrame', **kwargs:Any) -> 'pd.DataFrame':
         pass
 
 class NormalizerLike(Protocol):
@@ -37,10 +46,10 @@ class ForecasterEstimatorLike(Protocol):
     def fit(self, X: np.ndarray, y: np.ndarray, **kwargs: Any) -> Self:
         pass
     
-    def predict(self, X: np.ndarray, in_sample:bool, **kwargs: Any) -> np.ndarray:
+    def predict(self, X: np.ndarray, in_sample:bool, **kwargs: Any) -> list[float]:
         pass
 
-    def fit_predict(self, X: np.ndarray, y: np.ndarray, **kwargs: Any) -> np.ndarray:
+    def fit_predict(self, X: np.ndarray, y: np.ndarray, **kwargs: Any) -> list[float]:
         pass
 
 class MVForecasterEstimatorLike(Protocol):

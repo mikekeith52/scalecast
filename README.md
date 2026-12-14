@@ -29,7 +29,7 @@ f = Forecaster(
     metrics = ['rmse','mape','mae','r2'], # what metrics to evaluate over the validation/test sets?
 )
 ```
-Uniform ML modeling (with models from a diverse set of libraries, including scikit-learn, statsmodels, and tensorflow), reporting, and data visualizations are offered through the `Forecaster` and `MVForecaster` interfaces. Data storage and processing then becomes easy as all applicable data, predictions, and many derived metrics are contained in a few objects with much customization available through different modules. [Feature requests and issue reporting](https://github.com/mikekeith52/scalecast/issues/new) are welcome! Don't forget to leave a star!⭐  
+Uniform ML modeling (with models from a diverse set of libraries, including scikit-learn, neuralforecast, statsmodels, and tensorflow), reporting, and data visualizations are offered through the `Forecaster` and `MVForecaster` interfaces. Data storage and processing then becomes easy as all applicable data, predictions, and many derived metrics are contained in a few objects with much customization available through different modules.  
 
 ## Documentation  
 - [Read the Docs](https://scalecast.readthedocs.io/en/latest/)  
@@ -204,6 +204,7 @@ f_new.transfer_predict(transfer_from=f,model='xgboost') # transfers the xgboost 
 
 ### Optional Installations
 - `shap`: feature importance (known issue with Python 3.11+)
+- `nf`: neuralforecast models, including NBEATSx and NHITS
 - `tf`: tensorflow for rnn/lstm models (for MAC, you may need to run `uv pip install tensorflow-macos tensorflow-metal`)
 - `darts`: theta
 - `greykite`: silverkite model
