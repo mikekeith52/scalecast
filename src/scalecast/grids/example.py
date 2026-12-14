@@ -145,3 +145,39 @@ xgboost = {
      'gamma':[0,3,5],
      'subsample':[0.8,0.9],
 }
+
+nbeats = {
+    "stack_types": [
+        ["identity", "identity", "identity"],
+        ["identity", "trend", "seasonality"],
+    ],
+    "n_blocks": [[1, 1, 1], [2, 2, 2]],
+    "mlp_units": [
+        3 * [[512, 512]],
+        3 * [[256, 256]],
+    ],
+    "learning_rate": [1e-3, 5e-4],
+    "max_steps": [500,1000],
+    "batch_size": [32, 64],
+    "scaler_type": ["standard", "identity"],
+}
+
+nhits = {
+    "n_pool_kernel_size": [
+        [2, 2, 1],
+        [4, 2, 1],
+        [8, 4, 1],
+    ],
+    "n_freq_downsample": [
+        [2, 1, 1],
+        [4, 2, 1],
+    ],
+    "mlp_units": [
+        3 * [[512, 512]],
+        3 * [[256, 256]],
+    ],
+    "learning_rate": [1e-3, 5e-4],
+    "max_steps": [500,1000],
+    "batch_size": [32, 64],
+    "scaler_type": ["standard", "identity"],
+}
