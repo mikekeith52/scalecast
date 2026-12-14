@@ -117,6 +117,7 @@ def test_modeling():
         f.cross_validate() # 0.18.7
 
         models = (
+            'nbeats',
             'elasticnet',
             'gbt',
             'catboost',
@@ -124,7 +125,6 @@ def test_modeling():
             'hwes',
             'rnn',
             'lstm',
-            'nbeats',
         )
 
         f.tune_test_forecast(
