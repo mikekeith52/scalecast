@@ -1,7 +1,7 @@
 # Changelog
 All notable changes to this project are documented in this file since v0.1.8. The source code for most releases is available on [GitHub](https://github.com/mikekeith52/scalecast).
 
-## [0.22.0] -
+## [0.22.0] - 2026-12-15
 ### Added
 - Added nbeats and nhits models from neuralforecast as an optional dependency
 - Automatic adding of lightgbm, nbeats, and nhits models to Forecaster objects if the optional dependencies are installed (instead of having the user manually add)
@@ -10,6 +10,7 @@ All notable changes to this project are documented in this file since v0.1.8. Th
 - Added support for Python 3.12 and 3.13
 ### Changed
 - Removed support for Python 3.10
+- If you haven't called `Forecaster.init_estimator()` before `Forecaster.fit()`, an error is now raised instead of calling it for you with default arguments
 ### Fixed
 - Removed unused mv arg from the `add_sklearn_model()` docstring
 
