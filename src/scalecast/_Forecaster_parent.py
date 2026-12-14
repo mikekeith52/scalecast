@@ -941,10 +941,10 @@ class Forecaster_parent:
             Self
         """
         if not hasattr(self,'call_estimator'):
-            warnings.warn('init_estimator() not called. Calling now with default parameters.')
-            self.init_estimator()
+            raise ValueError('please call init_estimator() before calling fit().')
+    
         X = self.call_estimator.generate_current_X()
-        y = self.y
+        y = self.y.copy()
         self.call_estimator.fit(X,y,**fit_params)
         return self
 
