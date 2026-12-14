@@ -32,7 +32,7 @@ Use this when existing code exhibits unexpected behavior, crashes, or violates e
 
 ---
 
-### 2. Feature Requests (Existing Packages)
+### 2. Feature Requests
 Use this to propose improvements, new utilities, or extensions to an existing library.
 
 - **What to include:**
