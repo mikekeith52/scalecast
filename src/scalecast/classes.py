@@ -257,6 +257,7 @@ class ValidatedList(Generic[T]):
             raise ValueError(f'None of the names in the list can be reused, got multiple instances of {duplicates}')
         
         self.item_list = item_list
+        self.enforce_type = eval(enforce_type)
 
     def __repr__(self):
         return f"ValidatedList({self.item_list})"
@@ -266,6 +267,11 @@ class ValidatedList(Generic[T]):
     
     def __getitem__(self, index):
         return self.item_list[index]
+
+    def append(self,item:Estimator|MetricStore):
+        if not isinstance(item,self.enforce_type):
+            raise ValueError(f'Can only append type {self.enforce_type.__name__} to this ValidatedList object.')
+        self.item_list.append(item)
     
     def lookup_item(self,name:str) -> Any:
         """ Looks up an element from the list in the item_list attribute.

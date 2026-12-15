@@ -18,9 +18,9 @@ from .types import (
     AvailableNormalizer,
     XvarValues,
 )
-from .typing_utils import ScikitLike, NormalizerLike
+from .typing_utils import ScikitLike, NeuralForecastLike, NormalizerLike
 from .classes import AR, Estimator, ModelHistory, EvaluatedMetric, DetermineBestBy, MetricStore, ValidatedList
-from .models import SKLearnUni, SKLearnMV
+from .models import SKLearnUni, SKLearnMV, NeuralForecast
 from collections import Counter
 import copy
 import pandas as pd
@@ -801,8 +801,6 @@ class Forecaster_parent:
                 Supports models from sklearn and sklearn APIs.
             called (str):
                 The name of the estimator that can be called using set_estimator().
-            mv (bool):
-                Whether the add is for Multivariate forecasting.
 
         Returns:
             Self
@@ -820,7 +818,29 @@ class Forecaster_parent:
             case i:
                 raise NotImplementedError(NOT_IMPLEMENTED.format(i))
         
-        self.estimators.item_list.append(Estimator(name=called,imported_model=imported_module,interpreted_model=interpreted_model))
+        self.estimators.append(Estimator(name=called,imported_model=imported_module,interpreted_model=interpreted_model))
+        return self
+
+    def add_nf_estimator(self, imported_module:NeuralForecastLike, called:str) -> Self:
+        """ Adds a new estimator from the Nixtla neuralforecast library not built-in to the forecaster object that can be called using set_estimator().
+        This can work for some statsforecasts and mlforecasts models as well.
+        
+        Args:
+            imported_module (neuralforecast model):
+                The model from scikit-learn to add. Must have already been imported locally.
+            called (str):
+                The name of the estimator that can be called using set_estimator().
+
+        Returns:
+            Self
+        """
+        match type(self).__name__:
+            case 'Forecaster':
+                interpreted_model = NeuralForecast
+            case i:
+                raise NotImplementedError(NOT_IMPLEMENTED.format(i))
+
+        self.item_list.append(Estimator(name=called,imported_model=imported_module,interpreted_model=interpreted_model))
         return self
 
     def _called(self,func:callable,called:str):
@@ -921,10 +941,10 @@ class Forecaster_parent:
             Self
         """
         if not hasattr(self,'call_estimator'):
-            warnings.warn('init_estimator() not called. Calling now with default parameters.')
-            self.init_estimator()
+            raise ValueError('please call init_estimator() before calling fit().')
+    
         X = self.call_estimator.generate_current_X()
-        y = self.y
+        y = self.y.copy()
         self.call_estimator.fit(X,y,**fit_params)
         return self
 

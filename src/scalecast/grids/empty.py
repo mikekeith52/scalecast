@@ -20,3 +20,5 @@ tbats = {}
 theta = {}
 vecm = {}
 xgboost = {}
+nbeats = {}
+nhits = {}
