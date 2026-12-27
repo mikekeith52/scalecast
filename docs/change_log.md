@@ -1,6 +1,12 @@
 # Changelog
 All notable changes to this project are documented in this file since v0.1.8. The source code for most releases is available on [GitHub](https://github.com/mikekeith52/scalecast).
 
+## [0.22.1] = 2026-12-27
+### Added
+### Changed
+### Fixed
+- Bumped statsmodels to 0.15 and changed code to avoid a FutureWarning
+
 ## [0.22.0] - 2026-12-15
 ### Added
 - Added nbeats and nhits models from neuralforecast as an optional dependency

@@ -700,7 +700,7 @@ class SeriesTransformer:
         self,
         m:Optional[int] = None,
         model:Literal["additive", "add", "multiplicative", "mul"]='add',
-        extrapolate_trend:Literal['freq']|int='freq',
+        extrapolate_trend:Literal['period']|int='period',
         train_only:bool = False,
         **kwargs:Any,
     ) -> Forecaster:
@@ -711,10 +711,10 @@ class SeriesTransformer:
                 If not specified, will use the inferred seasonality from statsmodels.
             model (str): Default 'add'. One of {"additive", "add", "multiplicative", "mul"}.
                 The type of seasonal component.
-            extrapolate_trend (str or int): Default 'freq'. If set to > 0, the trend resulting from the convolution is
+            extrapolate_trend (str or int): Default 'period'. If set to > 0, the trend resulting from the convolution is
                 linear least-squares extrapolated on both ends (or the single one
                 if two_sided is False) considering this many (+1) closest points.
-                If set to 'freq', use `freq` closest points. Setting this parameter
+                If set to 'period', use `period` closest points. Setting this parameter
                 results in no NaN values in trend or resid components.
             train_only (bool): Default False. Whether to fit the seasonal decomposition model on the training set only.
             **kwargs: Passed to seasonal_decompose() function from statsmodels.
