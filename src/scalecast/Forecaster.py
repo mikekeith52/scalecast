@@ -464,7 +464,7 @@ class Forecaster(Forecaster_parent):
         overwrite:bool=True,
         cross_validate:bool=False,
         masker:Optional["shap.maskers.Masker"] = None,
-        cvkwargs:dict[str,Any]={},
+        cvkwargs:Optional[dict[str,Any]]=None,
         **kwargs:Any,
     ) -> Self:
         """ Requires the optional shap library. Reduces the regressor variables stored in the object. Any feature importance type available with
@@ -518,7 +518,7 @@ class Forecaster(Forecaster_parent):
                 If not monitoring ValidationMetricValue, you will want to leave this False.
             masker (shap.maskers): Optional.
                 Pass your own masker to this function if desired. Default will use shap.maskers.Independent with default arguments.
-            cvkwargs (dict): Default {}. Passed to the `cross_validate()` method.
+            cvkwargs (dict): If specified, passed to the `cross_validate()` method.
             **kwargs: Passed to the `manual_forecast()` method and can include arguments related to 
                 a given model's hyperparameters or dynamic_testing.
                 Do not pass hyperparameters if grid_search is True.
@@ -548,6 +548,9 @@ class Forecaster(Forecaster_parent):
         """
         if self.estimators.lookup_item(estimator).interpreted_model != SKLearnUni:
             raise ValueError('This function only works with base models that use a scikit-learn API.')
+
+        if cvkwargs is None:
+            cvkwargs= {}
 
         f = copy.deepcopy(self)
         f.set_estimator(estimator)
@@ -666,22 +669,22 @@ class Forecaster(Forecaster_parent):
         estimator:SKLearnModel = 'mlr',
         try_trend:bool = True,
         trend_estimator:SKLearnModel = 'mlr',
-        trend_estimator_kwargs:dict[str,Any] = {},
+        trend_estimator_kwargs:Optional[dict[str,Any]] = None,
         decomp_trend:bool = True,
         decomp_method:Literal['additive','multiplicative'] = 'additive',
         try_ln_trend:bool = True,
         max_trend_poly_order:PositiveInt = 2,
         try_seasonalities:bool = True,
         seasonality_repr:list[str]|dict[list[str]] = ['sincos'],
-        exclude_seasonalities:list[str] = [],
+        exclude_seasonalities:Optional[list[str]] = None,
         irr_cycles:Optional[list[PositiveInt]] = None, # list of cycles
         max_ar:Literal['auto']|NonNegativeInt = 'auto', # set to 0 to not test
         test_already_added:bool = True,
-        must_keep:list[str] = [],
+        must_keep:Optional[list[str]] = None,
         monitor:DetermineBestBy = 'ValidationMetricValue',
         cross_validate:bool = False,
-        dynamic_tuning:bool =False,
-        cvkwargs:dict[str,Any]={},
+        dynamic_tuning:bool = False,
+        cvkwargs:Optional[dict[str,Any]] = None,
         **kwargs:Any,
     ):
         """ Attempts to find the ideal trend, seasonality, and look-back representations for the stored series by 
@@ -702,7 +705,8 @@ class Forecaster(Forecaster_parent):
             trend_estimator (str): One of Forecaster.sklearn_estimators. Default 'mlr'.
                 Ignored if try_trend is False.
                 The estimator to use to determine the best trend representation.
-            trend_estimator_kwargs (dict): Default {}. The model parameters to pass to the trend_estimator model.
+            trend_estimator_kwargs (dict): Optional. The model parameters to pass to the trend_estimator model.
+                Default passes nothing.
             decomp_trend (bool): Default True. Whether to decompose the series to estimate the trend.
                 Ignored if try_trend is False.
                 The idea is there can be many seasonalities represented by scalecast, but only one trend,
@@ -730,11 +734,12 @@ class Forecaster(Forecaster_parent):
                 If dict, the key needs to be the seasonal representation ('quarter' for quarterly, 'month' for monthly)
                 and the value a list. If a seasonal representation is not found in this dictionary, it will default to
                 ['sincos'], i.e. a fourier representation. 'drop_first' ignored when 'dummy' is not present.
-            exclude_seasonalities (list): Default []. 
+            exclude_seasonalities (list): Optional. 
                 Ignored if try_seasonalities is False.
                 Add in this list any seasonal representations to skip searching.
                 If you have day frequency and you only want to search dayofweek, you should specify this as:
                 ['dayofweek','week','month','quarter'].
+                Default excludes no seasonalities.
             irr_cycles (list[int]): Optional. 
                 Add any irregular cycle lengths to a list as integers to search for using this method.
             max_ar ('auto' or int): The highest lag order to search for.
@@ -745,9 +750,10 @@ class Forecaster(Forecaster_parent):
                 If there are already regressors added to the series, you can either always keep them in the object
                 by setting this to False, or by default, it is possible they will be dropped when looking for the
                 optimal combination of regressors in the object.
-            must_keep (list-like): Default []. The names of any regressors that must be kept in the object.
+            must_keep (list-like): Optional. The names of any regressors that must be kept in the object.
                 All regressors here must already be added to the Forecaster object before calling the function.
                 This is ignored if test_already_added is False since it becomes redundant.
+                Default does not force function to keep any variables.
             monitor (str): One of Forecaster.determine_best_by. Default 'ValidationMetricValue'.
                 The metric to be monitored when making reduction decisions. 
             cross_validate (bool): Default False.
@@ -756,7 +762,7 @@ class Forecaster(Forecaster_parent):
                 If not monitoring ValidationMetricValue, you will want to leave this False.
             dynamic_tuning (bool or int): Default False.
                 Whether to dynamically tune the model or, if int, how many forecast steps to dynamically tune it.
-            cvkwargs (dict): Default {}. Passed to the cross_validate() method.
+            cvkwargs (dict): Optional. If specified, passed to the cross_validate() method.
             **kwargs: Passed to manual_forecast() method and can include arguments related to 
                 a given model's hyperparameters or dynamic_testing.
                 Do not pass Xvars.
@@ -770,6 +776,14 @@ class Forecaster(Forecaster_parent):
         """
         if self.estimators.lookup_item(estimator).interpreted_model != SKLearnUni:
             raise ValueError('This function only works with base models that use a scikit-learn API.')
+        if trend_estimator_kwargs is None:
+            trend_estimator_kwargs = {}
+        if exclude_seasonalities is None:
+            exclude_seasonalities = []
+        if must_keep is None:
+            must_keep = []
+        if cvkwargs is None:
+            cvkwargs = {}
         
         def get_Xvar_combos(
             f,
@@ -1190,7 +1204,7 @@ class Forecaster(Forecaster_parent):
         monitor:DetermineBestBy = 'ValidationMetricValue',
         cross_validate:bool = False,
         dynamic_tuning:DynamicTesting = False,
-        cvkwargs:dict[str,Any] = {},
+        cvkwargs:Optional[dict[str,Any]] = None,
         chop:bool = True,
         **kwargs:Any,
     ) -> dict[int,float]:
@@ -1216,7 +1230,7 @@ class Forecaster(Forecaster_parent):
                 If not monitoring ValidationMetricValue, you will want to leave this False.
             dynamic_tuning (bool or int): Default False.
                 Whether to dynamically tune the model or, if int, how many forecast steps to dynamically tune it.
-            cvkwargs (dict): Default {}. Passed to the cross_validate() method.
+            cvkwargs (dict): If specified, passed to the cross_validate() method.
             chop (bool): Default True. Whether to shorten the series if a shorter length is found to be best.
             **kwargs: Passed to manual_forecast() method and can include arguments related to 
                 a given model's hyperparameters, dynamic_testing, or Xvars.
@@ -1228,6 +1242,8 @@ class Forecaster(Forecaster_parent):
         >>> f.auto_Xvar_select()
         >>> f.determine_best_series_length()
         """
+        if cvkwargs is None:
+            cvkwargs = {}
         history_metrics = {}
         max_obs = len(self.y) if max_obs is None else max_obs
         i = len(self.y) - 1
@@ -1797,7 +1813,7 @@ class Forecaster(Forecaster_parent):
     def plot(
         self, 
         models:ModelValues="all",
-        exclude:list[EvaluatedModel] = [],
+        exclude:Optional[list[EvaluatedModel]] = None,
         order_by:Optional[DetermineBestBy]=None, 
         ci:bool=False,
         ax:Optional[Axes] = None,
@@ -1811,7 +1827,7 @@ class Forecaster(Forecaster_parent):
                The forecasted models to plot.
                Can start with "top_" and the metric specified in order_by will be used to order the models appropriately.
                If None or models/order_by combo invalid, will plot only actual values.
-            exclude (collection): Default []. Pass any models here that you don't want displayed.
+            exclude (collection): Optional. Pass any models here that you don't want displayed.
                 Good to use in conjunction with models = 'top_{n}'. 
             order_by (str): Optional. One of Forecaster.determine_best_by.  
                 How to order the display of forecasts on the plots (from best-to-worst according to the selected metric).
@@ -1834,6 +1850,9 @@ class Forecaster(Forecaster_parent):
             models = [m for m in self._parse_models(models, order_by) if m not in exclude]
         except (ValueError, TypeError):
             models = None
+
+        if exclude is None:
+            exclude = []
 
         colors = cycle(colors)
 
@@ -1894,7 +1913,7 @@ class Forecaster(Forecaster_parent):
     def plot_test_set(
         self, 
         models:ModelValues="all",
-        exclude:list[EvaluatedModel] = [],
+        exclude:Optional[list[EvaluatedModel]] = None,
         order_by:Optional[DetermineBestBy]=None, 
         include_train:bool|NonNegativeInt=True, 
         ci:bool=False,
@@ -1908,7 +1927,7 @@ class Forecaster(Forecaster_parent):
             models (list-like or str): Default 'all'.
                The forecated models to plot.
                Can start with "top_" and the metric specified in order_by will be used to order the models appropriately.
-            exclude (collection): Default []. Pass any models here that you don't want displayed.
+            exclude (collection): Optional. Pass any models here that you don't want displayed.
                 Good to use in conjunction with models = 'top_{n}'. 
             order_by (str): Optional. One of Forecaster.determine_best_by.
                 How to order the display of forecasts on the plots (from best-to-worst according to the selected metric).
@@ -1935,6 +1954,9 @@ class Forecaster(Forecaster_parent):
         """
         if ax is None:
             _, ax = plt.subplots(figsize=figsize)
+
+        if exclude is None:
+            exclude = []
 
         colors = cycle(colors)
 
@@ -2006,7 +2028,7 @@ class Forecaster(Forecaster_parent):
     def plot_fitted(
         self, 
         models:ModelValues="all",
-        exclude:list[EvaluatedModel] = [], 
+        exclude:Optional[list[EvaluatedModel]] = None, 
         order_by:Optional[DetermineBestBy]=None, 
         ax:Optional[Axes] = None,
         figsize:tuple[int,int]=(12,6),
@@ -2018,7 +2040,7 @@ class Forecaster(Forecaster_parent):
             models (list-like,str): Default 'all'.
                The forecated models to plot.
                Can start with "top_" and the metric specified in order_by will be used to order the models appropriately.
-            exclude (collection): Default []. Pass any models here that you don't want displayed.
+            exclude (collection): Optional. Pass any models here that you don't want displayed.
                 Good to use in conjunction with models = 'top_{n}'. 
             order_by (str): Optional. One of Forecaster.determine_best_by.
                 How to order the display of forecasts on the plots (from best-to-worst according to the selected metric).
@@ -2038,6 +2060,9 @@ class Forecaster(Forecaster_parent):
 
         if ax is None:
             _, ax = plt.subplots(figsize=figsize)
+
+        if exclude is None:
+            exclude = []
 
         models = [m for m in self._parse_models(models, order_by) if m not in exclude]
         dates = self.current_dates.values

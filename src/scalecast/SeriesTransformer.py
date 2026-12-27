@@ -62,7 +62,7 @@ class SeriesTransformer:
         self.f.y = pd.Series(transform_func(self.f.y, **kwargs))
         return self.f
 
-    def Revert(self, revert_func:callable, exclude_models:list[str] = [], **kwargs:Any) -> Forecaster:
+    def Revert(self, revert_func:callable, exclude_models:Optional[list[str]] = None, **kwargs:Any) -> Forecaster:
         """ Reverts the y attribute in the Forecaster object, along with all model results.
 
         Args:
@@ -88,6 +88,9 @@ class SeriesTransformer:
         >>> f = transformer.Revert(log10_revert)
         """
         self.f.y = pd.Series(revert_func(self.f.y, **kwargs))
+
+        if exclude_models is None:
+            exclude_models = []
 
         for m, h in self.f.history.items():
             if m in exclude_models:
@@ -257,7 +260,7 @@ class SeriesTransformer:
         self.f.y = pd.Series(self.f.y.values - self.detrend_params['fvs'],dtype=float)
         return self.f
 
-    def DetrendRevert(self, exclude_models:list[str] = []) -> Forecaster:
+    def DetrendRevert(self, exclude_models:Optional[list[str]] = None) -> Forecaster:
         """ Reverts the y attribute in the Forecaster object, along with all model results.
         Assumes a detrend transformation has already been called and uses all model information
         already recorded from that transformation to revert.
@@ -281,6 +284,8 @@ class SeriesTransformer:
         """
         if not hasattr(self,'detrend_params'):
             raise ForecastError('Before reverting a trend, make sure DetrendTransform has already been called.')
+        if exclude_models is None:
+            exclude_models = []
 
         self.f.y = self.detrend_params['origy']
         self.f.current_dates = self.detrend_params['origdates']
@@ -599,7 +604,7 @@ class SeriesTransformer:
         f.keep_smaller_history(len(f.y) - m)
         return f
 
-    def DiffRevert(self, m:int=1, exclude_models:list[str] = [], delete_attributes:bool=True) -> Forecaster:
+    def DiffRevert(self, m:int=1, exclude_models:Optional[list[str]] = None, delete_attributes:bool=True) -> Forecaster:
         """ Reverts the y attribute in the Forecaster object, along with all model results.
         Calling this makes so that AR values become unusable and have to be re-added to the object.
 
@@ -630,6 +635,9 @@ class SeriesTransformer:
         >>> f = transformer.DiffRevert(1)
         >>> f = transformer.DiffRevert(1) # back to normal
         """
+
+        if exclude_models is None:
+            exclude_models = []
 
         def seasrevert(transformed, orig, m):
             orig = list(orig)[:m]
@@ -771,7 +779,7 @@ class SeriesTransformer:
         )
         return self.f
 
-    def DeseasonRevert(self, m:Optional[int] = None, exclude_models:list[str] = []) -> Forecaster:
+    def DeseasonRevert(self, m:Optional[int] = None, exclude_models:Optional[list[str]] = None) -> Forecaster:
         """ Reverts a seasonal adjustment already taken on the series. Call DeseasonTransform() before calling this.
 
         Args:
@@ -793,6 +801,8 @@ class SeriesTransformer:
         if m is None:
             from statsmodels.tsa.tsatools import freq_to_period
             m = freq_to_period(self.f.freq)
+        if exclude_models is None:
+            exclude_models = []
         params = getattr(self,f'deseason_params_{m}')
         try:
             self.f.y = params['y']

@@ -1376,6 +1376,8 @@ def temper_intervals(
             The metric that is used to select the best evaluated model if not overriden using the `model_overrides` arg.
         unevaluated_metric_error (str): One of {'ignore','raise','warn'}. Default 'raise.
             What to do if the selected metric has not been evaluated in the given Forecaster object.
+            If not 'raise', the full set of passed Forecasters will be returned, but any objects without 
+            the evaluated metric will have intervals untouched by this function.
         model_overrides (dict[str,str]): Optional. Passed overrides to manually select a given model.
             Each key must match a key in the dict passed to f_dict or it will be ignored.
             Value is the name of the model to manually apply. An error is raised if the model does not exist inside the Forecaster object.
@@ -1402,12 +1404,12 @@ def temper_intervals(
     ignore_interval_keys = []
     for k, f in f_dict.items():
         try:
-            ordered_models = f.order_fcsts(determine_best_by=metric_selector)
+            ordered_models = f.order_fcsts(determine_best_by=metric_selector,error_if_empty=True)
         except AttributeError:
             match unevaluated_metric_error:
                 case i if i in ['ignore','warn']:
                     if i == 'warn':
-                        warnings.warn(f'Cannot temper intervals on {k} because {metric_selector} was not evaluated.')
+                        warnings.warn(f'Cannot temper intervals on {k} because {metric_selector} was not evaluated for any models.')
                     ignore_interval_keys.append(k)
                     continue # if metric doesn't exist, don't apply any new confidence intervals
                 case 'raise':
@@ -1421,7 +1423,6 @@ def temper_intervals(
         y_pred_calib.append(f.history[selected_model]['TestSetPredictions'])
         fcsts.append(f.history[selected_model]['Forecast'])
 
-    
     y_calib = np.array(y_calib).T
     y_pred_calib = np.array(y_pred_calib).T
     fcsts = np.array(fcsts).T
@@ -1435,8 +1436,6 @@ def temper_intervals(
     q_level = min(q_level, 1.0)
 
     q_individual = np.quantile(abs_residuals_calib, q_level, axis=0)
-
-    test_sum_pred = np.sum(fcsts, axis=1)
 
     naive_sum_half_width = np.sum(q_individual)
 

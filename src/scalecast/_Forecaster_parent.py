@@ -386,7 +386,13 @@ class Forecaster_parent:
         else:
             return {k: v for k, v in reversed(x.items())}
 
-    def order_fcsts(self, models:Optional[EvaluatedModel] = None, determine_best_by:DetermineBestBy="TestSetRMSE") -> list[str]:
+    def order_fcsts(
+        self, 
+        models:Optional[EvaluatedModel] = None, 
+        determine_best_by:DetermineBestBy="TestSetRMSE",
+        error_if_partial:bool=False,
+        error_if_empty:bool=False,
+    ) -> list[str]:
         """ Gets estimated forecasts ordered from best-to-worst.
         
         Args:
@@ -409,9 +415,17 @@ class Forecaster_parent:
         )
         
         if not models:
-            models = [m for m, v in self.history.items() if v[determine_best_by]]
+            models = [m for m in self.history]
+
+        if error_if_partial:
+            for m in models:
+                if not hasattr(self.history[m],determine_best_by) or getattr(self.history[m],determine_best_by) is None:
+                    raise AttributeError(f'{determine_best_by} unevaluated for model {m}')
         
         metrics = {m:self.history[m][determine_best_by] for m in models if self.history[m][determine_best_by]}
+        if not metrics and error_if_empty:
+            raise AttributeError(f'{determine_best_by} was not evaluated for any models!')
+
         match type(self).__name__:
             case 'Forecaster':
                 sunk_metrics = metrics
