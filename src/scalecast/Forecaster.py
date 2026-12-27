@@ -914,7 +914,7 @@ class Forecaster(Forecaster_parent):
                 try:
                     decomp = f.seasonal_decompose(
                         model=decomp_method,
-                        extrapolate_trend='freq',
+                        extrapolate_trend='period',
                     )
                     ft = Forecaster(
                         y = decomp.trend,

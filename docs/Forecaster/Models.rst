@@ -20,6 +20,7 @@ See also `auxmodels <https://scalecast.readthedocs.io/en/latest/Forecaster/Auxmo
 - :py:class:`scalecast.models.HWES`
 - :py:class:`scalecast.models.LSTM`
 - :py:class:`scalecast.models.Naive`
+- :py:class:`scalecast.models.NeuralForecast`
 - :py:class:`scalecast.models.Prophet`
 - :py:class:`scalecast.models.SKLearnMV`
 - :py:class:`scalecast.models.SKLearnUni`
@@ -49,6 +50,11 @@ See also `auxmodels <https://scalecast.readthedocs.io/en/latest/Forecaster/Auxmo
    :inherited-members:
 
 .. autoclass:: scalecast.models.Naive
+   :members:
+   :undoc-members:
+   :inherited-members:
+
+.. autoclass:: scalecast.models.NeuralForecast
    :members:
    :undoc-members:
    :inherited-members:
