@@ -1,3 +1,8 @@
+import os
+
+os.environ["OMP_NUM_THREADS"] = "1"
+os.environ["KMP_DUPLICATE_LIB_OK"] = "TRUE"
+
 import pandas_datareader as pdr
 from scalecast.Forecaster import Forecaster
 from scalecast.auxmodels import mlp_stack, auto_arima
@@ -142,6 +147,10 @@ def test_modeling():
             verbose = True,
             error = 'raise',
         )
+
+        if tl != 0:
+            f.order_fcsts(error_if_partial = True)
+            f.order_fcsts(error_if_empty=True)
 
         f.set_estimator('mlr')
         f.add_signals(['lstm_cv'],fill_strategy = 'bfill')

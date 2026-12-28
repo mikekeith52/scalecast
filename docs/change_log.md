@@ -1,7 +1,15 @@
 # Changelog
 All notable changes to this project are documented in this file since v0.1.8. The source code for most releases is available on [GitHub](https://github.com/mikekeith52/scalecast).
 
-## [0.22.1] = 2026-12-27
+## [0.22.2] - 2026-12-28
+### Added
+- Added `error_if_partial` and `error_if_empty` args to `Forecaster.order_fcsts()` method
+### Changed
+### Fixed
+- Removed mutable default arguments from all functions
+- Added `error_if_empty=True` to `util.temper_intervals()` function to avoid an IndexError
+
+## [0.22.1] - 2026-12-27
 ### Added
 ### Changed
 ### Fixed
