@@ -400,6 +400,8 @@ class Forecaster_parent:
                 If not 'all', each element must match an evaluated model's nickname.
                 'all' will only consider models that have a non-null determine_best_by value in history.
             determine_best_by (str): Default 'TestSetRMSE'. One of Forecaster.determine_best_by.
+            error_if_partial (bool): Default False. Raise an AttributeError if the chosen metric has not been evaluated for all models.
+            error_if_empty (bool): Default False. Raise an AttributeError if the chosen metric has not been evaluated for any model.
 
         Returns:
             (list): The ordered models.
@@ -423,7 +425,7 @@ class Forecaster_parent:
                     raise AttributeError(f'{determine_best_by} unevaluated for model {m}')
         
         metrics = {m:self.history[m][determine_best_by] for m in models if self.history[m][determine_best_by]}
-        if not metrics and error_if_empty:
+        if not metrics and (error_if_empty or error_if_partial):
             raise AttributeError(f'{determine_best_by} was not evaluated for any models!')
 
         match type(self).__name__:
