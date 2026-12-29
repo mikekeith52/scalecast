@@ -981,7 +981,7 @@ def Forecaster_with_missing_vals(
     """
     from .Forecaster import Forecaster
     if random_seed is not None:
-        random.seed(random_seed)
+        np.random.seed(random_seed)
 
     valid_strategies = [
         'linear_interp',
@@ -1132,7 +1132,8 @@ def Forecaster_with_missing_vals(
                         if noise_value_pool is not None:
                             ts_df.loc[i,'y'] += np.random.choice(noise_value_pool)
                         else:
-                            if noise_std is None:
+                            noise_std_i = noise_std
+                            if noise_std_i is None:
                                 noise_std_df = ts_df.loc[
                                     (ts_df['Date'] < v['Date']) 
                                     & (ts_df['missing_number'] < v['missing_number'])
@@ -1144,9 +1145,9 @@ def Forecaster_with_missing_vals(
                                         f'noise_lookback must be 2 or greater, got {noise_lookback}.'
                                     )
                                     noise_std_df = noise_std_df.iloc[-int(noise_lookback):]
-                                noise_std = noise_std_df['y'].std()
+                                noise_std_i = noise_std_df['y'].std()
                             
-                            ts_df.loc[i,'y'] = np.random.normal(ts_df.loc[i,'y'], noise_std)
+                            ts_df.loc[i,'y'] = np.random.normal(ts_df.loc[i,'y'], noise_std_i)
                     if cannot_be_below is not None:
                         ts_df.loc[i,'y'] = max(ts_df.loc[i,'y'], cannot_be_below)
                     if cannot_be_above is not None:
