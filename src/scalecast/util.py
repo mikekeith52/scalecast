@@ -1019,7 +1019,7 @@ def Forecaster_with_missing_vals(
             try:
                 ts_df.fillna(float(fill_strategy),inplace=True)
             except ValueError:
-                ts_df = getattr(ts_df,fill_strategy)
+                ts_df = getattr(ts_df,fill_strategy)()
         else:
             ts_df['missing_number'] = (
                 (ts_df['missing'] == 1) 
@@ -1121,9 +1121,12 @@ def Forecaster_with_missing_vals(
                         try:
                             ts_df.loc[i,'y'] = float(fill_strategy)
                         except ValueError:
-                            ts_df_cut = ts_df.loc[ts_df['Date'] <= v['Date']].copy()
-                            ts_df_cut['y'] = ts_df_cut['y'].fillna(method = fill_strategy)
-                            ts_df.loc[i,'y'] = ts_df_cut['y'].values[-1]
+                            if fill_strategy in ('bfill','backfill'): # needs the later values
+                                ts_df.loc[i,'y'] = ts_df.loc[i:,'y'].bfill().values[0]
+                            elif fill_strategy in ('ffill','pad'):
+                                ts_df.loc[i,'y'] = ts_df.loc[:i,'y'].ffill().values[-1]
+                            else:
+                                raise ValueError(f'fill_strategy not recognized: {fill_strategy!r}.')
                     
                     if add_noise:
                         if noise_value_pool is not None:
