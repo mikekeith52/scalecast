@@ -1,6 +1,13 @@
 # Changelog
 All notable changes to this project are documented in this file since v0.1.8. The source code for most releases is available on [GitHub](https://github.com/mikekeith52/scalecast).
 
+## [0.22.3] - 2026-12-30
+### Added
+- Added unit tests for `Forecaster_with_missing_vals` functions
+### Changed
+### Fixed
+- Fixed `Forecaster_with_missing_vals` noise lookback, random seed, and bfill/ffill methods
+
 ## [0.22.2] - 2026-12-28
 ### Added
 - Added `error_if_partial` and `error_if_empty` args to `Forecaster.order_fcsts()` method
