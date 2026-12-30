@@ -306,6 +306,8 @@ class SeriesTransformer:
                 continue
             for k,v in fvs.items():
                 if h[k]:
+                    if k == 'FittedVals':
+                        v = v[-len(h[k]):] # models with lags have no fitted values for the first observations
                     h[k] = [i + fvs for i, fvs in zip(h[k],v)]
                 elif not k.endswith('CI'):
                     h[k] = []
