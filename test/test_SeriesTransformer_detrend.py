@@ -35,3 +35,40 @@ def test_detrend_revert_fitted_vals(kwargs, lags):
 	before = residuals()
 	f = transformer.DetrendRevert()
 	np.testing.assert_allclose(residuals(), before, atol=1e-6)
+
+
+# the trend is fitted on the training set only, so the test set must not change it
+@pytest.mark.parametrize('loess', [False, True])
+def test_detrend_train_only_ignores_test_set(loess):
+	t = np.arange(120)
+	y = 5 * t + np.random.default_rng(0).normal(size=120)
+	y_other_test_set = y.copy()
+	y_other_test_set[-12:] += 500
+
+	def detrend(y):
+		f = Forecaster(
+			y = y,
+			current_dates = pd.date_range('2015-01-01', periods=120, freq='MS'),
+			future_dates = 12,
+			test_length = 12,
+		)
+		transformer = SeriesTransformer(f)
+		f = transformer.DetrendTransform(loess=loess, train_only=True)
+		return transformer.detrend_params['fvs'], f.y.values
+
+	trend, detrended = detrend(y)
+	trend_other_test_set, _ = detrend(y_other_test_set)
+	np.testing.assert_allclose(trend, trend_other_test_set)
+	assert np.abs(detrended[:-12]).max() < 5
+
+
+def main():
+	for kwargs in ({}, {'loess': True}):
+		for lags in (0, 12):
+			test_detrend_revert_fitted_vals(kwargs, lags)
+	for loess in (False, True):
+		test_detrend_train_only_ignores_test_set(loess)
+
+
+if __name__ == '__main__':
+	main()
