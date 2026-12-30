@@ -507,7 +507,7 @@ class Forecaster(Forecaster_parent):
                 In any utilized grid, do not include 'Xvars' as a key.
             dynamic_tuning (bool or int): Default False.
                 Whether to dynamically tune the model or, if int, how many forecast steps to dynamically tune it.
-            monitor (str): One of Forecaster.determine_best_by. Default 'ValidationSetMetric'.
+            monitor (str): One of Forecaster.determine_best_by. Default 'ValidationMetricValue'.
                 The metric to be monitored when making reduction decisions. 
             overwrite (bool): Default True.
                 If False, the list of selected Xvars are stored in an attribute called reduced_Xvars.
@@ -1222,7 +1222,7 @@ class Forecaster(Forecaster_parent):
                 By default, the last estimation will be run on all available observations.
             step (int): Default 25.
                 How big a step to take between iterations.
-            monitor (str): One of Forecaster.determine_best_by. Default 'ValidationSetMetric'.
+            monitor (str): One of Forecaster.determine_best_by. Default 'ValidationMetricValue'.
                 The metric to be monitored when making reduction decisions. 
             cross_validate (bool): Default False.
                 Whether to tune the model with cross validation. 
@@ -1584,7 +1584,7 @@ class Forecaster(Forecaster_parent):
             masker (shap.maskers): Optional.
                 Pass your own masker if desired and you are using the PermutationExplainer or LinearExplainer. 
                 Default will use shap.maskers.Independent masker with default arguments.
-            verbose (bool): Default True.
+            verbose (bool): Default False.
                 Whether to print out information about which explainers were tried/chosen.
                 The chosen explainer is saved in Forecaster.history[estimator]['feature_importance_explainer'].
 
