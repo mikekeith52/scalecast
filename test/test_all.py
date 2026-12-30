@@ -10,6 +10,7 @@ script_files = [ # comment out scripts to skip testing
     'test_multiseries',
     'test_Pipeline',
     'test_SeriesTransformer',
+    'test_SeriesTransformer_detrend',
     'test_util',
 ]
 
