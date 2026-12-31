@@ -1,6 +1,18 @@
 # Changelog
 All notable changes to this project are documented in this file since v0.1.8. The source code for most releases is available on [GitHub](https://github.com/mikekeith52/scalecast).
 
+## [0.22.4] - 2026-12-31
+### Added
+- Added new unit test for modified detrend functions
+### Changed
+- Returning error type when warning is raised about bypassing an error in `tune_test_forecast()`
+- Improved type hinting on some functions
+### Fixed
+- Fixed how fitted values are reverted when calling `SeriesTransformer.DetrendRevert()` add lags are present
+- Fixed how test set is separated when calling `SeriesTransformer.DetrendTransform()` using LOESS
+- Fixed error message for when the wrong type is passed to a `ValidatedList` object
+- Fixed typos in Forecaster docstring
+
 ## [0.22.3] - 2026-12-30
 ### Added
 - Added unit tests for `Forecaster_with_missing_vals` functions

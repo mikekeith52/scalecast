@@ -1,8 +1,8 @@
 from __future__ import annotations
-from ._utils import _developer_utils, boxcox_tr, boxcox_re
+from ._utils import _developer_utils
 from .types import ConfInterval, AvailableModel, DefaultMetric, TryTransformations, NonNegativeInt, DatetimeLike, FFillOption, PositiveInt
 from .Metrics import Metrics as metrics
-from .classes import EvaluatedMetric, AR, DetermineBestBy
+from .classes import EvaluatedMetric, AR, DetermineBestBy, NamedBoxCox
 from .types import ConfInterval
 import matplotlib.pyplot as plt
 from matplotlib.axes import Axes
@@ -20,6 +20,9 @@ if TYPE_CHECKING:
     from .MVForecaster import MVForecaster
     from .Pipeline import Transformer, Reverter, Pipeline
     from tf.keras.callbacks import History
+
+BOXCOX_TR = NamedBoxCox(name='BoxcoxTransform',transform=True)
+BOXCOX_RE = NamedBoxCox(name='BoxcoxRevert',transform=False)
 
 def plot_rnn_loss(history:'History', title:str = '', ax:Axes=None, figsize:tuple[int,int]=(12,6), show:bool = False) -> Axes:
     """ Plots the loss from a tensorflow model.
@@ -755,123 +758,123 @@ def find_optimal_transformation(
     exception_types = (IndexError,AttributeError,ValueError,ZeroDivisionError,ForecastError) # errors to pass over
 
     for tr in try_order:
-        if tr == 'boxcox':
-            for i, lmbda in enumerate(boxcox_lambdas):
-                transformer = final_transformer[:]
-                reverter = final_reverter[:]
-                if i == 0:
-                    met = level_met
-                    best_transformer = transformer[:]
-                    best_reverter = reverter[:]
-                try:
-                    transformer.append(('Transform',boxcox_tr,{'lmbda':lmbda}))
-                    reverter.reverse(); reverter.append(('Revert',boxcox_re,{'lmbda':lmbda})); reverter.reverse()
-                    comp_met = EvaluatedMetric(store=metric_store,score=make_pipeline_fit_predict(f,transformer,reverter))
-                    if comp_met > met:
-                        met = comp_met
-                        best_transformer = transformer[:]
-                        best_reverter = reverter[:]
-                except exception_types as e:
-                    warnings.warn(f'Lambda value of {lmbda} cannot be evaluated. error: {e}')
-            final_transformer = best_transformer[:]
-            final_reverter = best_reverter[:]
-            level_met = met
-        elif tr == 'detrend':
-            for i, kw in enumerate(detrend_kwargs):
-                transformer = final_transformer[:]
-                reverter = final_reverter[:]
-                if i == 0:
-                    met = level_met
-                    best_transformer = transformer[:]
-                    best_reverter = reverter[:]
-                try:
-                    transformer.append(('DetrendTransform',kw))
-                    reverter.reverse(); reverter.append(('DetrendRevert',)); reverter.reverse()
-                    comp_met = EvaluatedMetric(store=metric_store,score=make_pipeline_fit_predict(f,transformer,reverter))
-                    if comp_met > met:
-                        met = comp_met
-                        best_transformer = transformer[:]
-                        best_reverter = reverter[:]
-                except exception_types as e:
-                    warnings.warn(f'Detrend_kwargs {kw} cannot be evaluated. error: {e}')
-            final_transformer = best_transformer[:]
-            final_reverter = best_reverter[:]
-            level_met = met
-        elif tr == 'first_diff':
-            met = level_met
-            transformer = final_transformer[:]
-            reverter = final_reverter[:]
-            best_transformer = transformer[:]
-            best_reverter = reverter[:]
-            try:
-                transformer.append(('DiffTransform',1))
-                reverter.reverse(); reverter.append(('DiffRevert',1,{'delete_attributes':False})); reverter.reverse()
-                comp_met = EvaluatedMetric(store=metric_store,score=make_pipeline_fit_predict(f,transformer,reverter))
-                if comp_met > met:
-                    met = comp_met
-                    best_transformer = transformer[:]
-                    best_reverter = reverter[:]
-            except exception_types as e:
-                warnings.warn(f'Series first difference could not be evaluated. error: {e}')
-            final_transformer = best_transformer[:]
-            final_reverter = best_reverter[:]
-            level_met = met
-        elif tr in ('seasonal_adj', 'first_seasonal_diff'):
-            if not hasattr(m,'__len__'):
-                m = [m]
-            for mi in m:
-                if mi > 1:
-                    met = level_met
+        match tr:
+            case 'boxcox':
+                for i, lmbda in enumerate(boxcox_lambdas):
                     transformer = final_transformer[:]
                     reverter = final_reverter[:]
-                    best_transformer = transformer[:]
-                    best_reverter = reverter[:]
+                    if i == 0:
+                        met = level_met
+                        best_transformer = transformer[:]
+                        best_reverter = reverter[:]
                     try:
-                        transformer += (
-                            [('DiffTransform',mi)] if tr == 'first_seasonal_diff'
-                            else [('DeseasonTransform',{'m':mi,'model':model})]
-                        )
-                        reverter.reverse()
-                        reverter += (
-                            [('DiffRevert',mi,{'delete_attributes':False})] if tr == 'first_seasonal_diff' 
-                            else [('DeseasonRevert',{'m':mi})]
-                        )
-                        reverter.reverse()
+                        transformer.append(('Transform',BOXCOX_TR,{'lmbda':lmbda}))
+                        reverter.insert(0,('Revert',BOXCOX_RE,{'lmbda':lmbda}))
                         comp_met = EvaluatedMetric(store=metric_store,score=make_pipeline_fit_predict(f,transformer,reverter))
                         if comp_met > met:
                             met = comp_met
                             best_transformer = transformer[:]
                             best_reverter = reverter[:]
                     except exception_types as e:
-                        warnings.warn(f'Series seasonal adjustment could not be evaluated. error: {e}')
-                    final_transformer = best_transformer[:]
-                    final_reverter = best_reverter[:]
-                    level_met = met
-                else:
-                    warnings.warn('Seasonal differences and adjustments cannot be evaluated when m = 1.')
-        elif tr == 'scale':
-            for i, s in enumerate(scale_type):
+                        warnings.warn(f'Lambda value of {lmbda} cannot be evaluated. {type(e).__name__}: {e}')
+                final_transformer = best_transformer[:]
+                final_reverter = best_reverter[:]
+                level_met = met
+            case 'detrend':
+                for i, kw in enumerate(detrend_kwargs):
+                    transformer = final_transformer[:]
+                    reverter = final_reverter[:]
+                    if i == 0:
+                        met = level_met
+                        best_transformer = transformer[:]
+                        best_reverter = reverter[:]
+                    try:
+                        transformer.append(('DetrendTransform',kw))
+                        reverter.insert(0,('DetrendRevert',))
+                        comp_met = EvaluatedMetric(store=metric_store,score=make_pipeline_fit_predict(f,transformer,reverter))
+                        if comp_met > met:
+                            met = comp_met
+                            best_transformer = transformer[:]
+                            best_reverter = reverter[:]
+                    except exception_types as e:
+                        warnings.warn(f'Detrend_kwargs {kw} cannot be evaluated. {type(e).__name__}: {e}')
+                final_transformer = best_transformer[:]
+                final_reverter = best_reverter[:]
+                level_met = met
+            case 'first_diff':
+                met = level_met
                 transformer = final_transformer[:]
                 reverter = final_reverter[:]
-                if i == 0:
-                    met = level_met
-                    best_transformer = transformer[:]
-                    best_reverter = reverter[:]
+                best_transformer = transformer[:]
+                best_reverter = reverter[:]
                 try:
-                    transformer.append((f'{s}Transform',))
-                    reverter.reverse(); reverter.append((f'{s}Revert',)); reverter.reverse()
+                    transformer.append(('DiffTransform',1))
+                    reverter.insert(0,('DiffRevert',1,{'delete_attributes':False}))
                     comp_met = EvaluatedMetric(store=metric_store,score=make_pipeline_fit_predict(f,transformer,reverter))
                     if comp_met > met:
                         met = comp_met
                         best_transformer = transformer[:]
                         best_reverter = reverter[:]
-                except exception_types as e:                 
-                    warnings.warn(f'{s} scaler cannot be evaluated. error: {e}')
-            final_transformer = best_transformer[:]
-            final_reverter = best_reverter[:]
-            level_met = met
-        else:
-            warnings.warn(f'Value: {tr} found in the try_order list cannot be used and will be skipped.')
+                except exception_types as e:
+                    warnings.warn(f'Series first difference could not be evaluated. {type(e).__name__}: {e}')
+                final_transformer = best_transformer[:]
+                final_reverter = best_reverter[:]
+                level_met = met
+            case 'seasonal_adj'|'first_seasonal_diff':
+                if not hasattr(m,'__len__'):
+                    m = [m]
+                for mi in m:
+                    if mi > 1:
+                        met = level_met
+                        transformer = final_transformer[:]
+                        reverter = final_reverter[:]
+                        best_transformer = transformer[:]
+                        best_reverter = reverter[:]
+                        try:
+                            transformer.append(
+                                ('DiffTransform',mi) if tr == 'first_seasonal_diff'
+                                else ('DeseasonTransform',{'m':mi,'model':model})
+                            )
+                            reverter.insert(
+                                0,
+                                ('DiffRevert',mi,{'delete_attributes':False}) if tr == 'first_seasonal_diff' 
+                                else ('DeseasonRevert',{'m':mi})
+                            )
+                            comp_met = EvaluatedMetric(store=metric_store,score=make_pipeline_fit_predict(f,transformer,reverter))
+                            if comp_met > met:
+                                met = comp_met
+                                best_transformer = transformer[:]
+                                best_reverter = reverter[:]
+                        except exception_types as e:
+                            warnings.warn(f'Series seasonal adjustment could not be evaluated. {type(e).__name__}: {e}')
+                        final_transformer = best_transformer[:]
+                        final_reverter = best_reverter[:]
+                        level_met = met
+                    else:
+                        warnings.warn('Seasonal differences and adjustments cannot be evaluated when m = 1.')
+            case 'scale':
+                for i, s in enumerate(scale_type):
+                    transformer = final_transformer[:]
+                    reverter = final_reverter[:]
+                    if i == 0:
+                        met = level_met
+                        best_transformer = transformer[:]
+                        best_reverter = reverter[:]
+                    try:
+                        transformer.append((f'{s}Transform',))
+                        reverter.insert(0,(f'{s}Revert',))
+                        comp_met = EvaluatedMetric(store=metric_store,score=make_pipeline_fit_predict(f,transformer,reverter))
+                        if comp_met > met:
+                            met = comp_met
+                            best_transformer = transformer[:]
+                            best_reverter = reverter[:]
+                    except exception_types as e:                 
+                        warnings.warn(f'{s} scaler cannot be evaluated. {type(e).__name__}: {e}')
+                final_transformer = best_transformer[:]
+                final_reverter = best_reverter[:]
+                level_met = met
+            case i:
+                warnings.warn(f'Value: {i!r} found in the try_order list cannot be used and will be skipped.')
     
     final_transformer = Pipeline.Transformer(transformers = final_transformer)
     final_reverter = Pipeline.Reverter(reverters = final_reverter,base_transformer = final_transformer)

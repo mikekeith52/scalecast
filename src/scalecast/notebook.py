@@ -238,7 +238,7 @@ def tune_test_forecast(
     Returns:
         Forecater or MVForecaster: The same object as the input, but with the models tuned, tested, and forecasted and the results saved in the history attribute.
     """
-    _tune_test_forecast(
+    return _tune_test_forecast(
         f=f,
         models=models,
         cross_validate=cross_validate,
@@ -253,4 +253,3 @@ def tune_test_forecast(
         use_progress_bar = True,
         **cvkwargs,
     )
-    return f
