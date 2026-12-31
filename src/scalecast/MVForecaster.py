@@ -398,7 +398,7 @@ class MVForecaster(Forecaster_parent):
         >>> models = ('mlr','mlp','lightgbm')
         >>> mvf.tune_test_forecast(models,dynamic_testing=False)
         """
-        _tune_test_forecast(
+        return _tune_test_forecast(
             f = self,
             models = models,
             cross_validate=cross_validate,
@@ -410,7 +410,6 @@ class MVForecaster(Forecaster_parent):
             error=error,
             **cvkwargs,
         )
-        return self
 
     def set_optimize_on(self, how:str) -> Self:
         """ Choose how to determine best models by choosing which series should be optimized or the aggregate function to apply on the derived metrics across all series.

@@ -247,8 +247,8 @@ class ValidatedList(Generic[T]):
     def __init__(self,item_list:list[Estimator|MetricStore],enforce_type:Literal['Estimator','MetricStore']):
         if not isinstance(item_list,list):
             raise ValueError(f'item_list must be a list type, got {item_list}')
-        elif [i for i in item_list if not isinstance(i,eval(enforce_type))]:
-            raise ValueError(f'Every element in item_list but be an Estimator type, got {item_list}')
+        for i in [i for i in item_list if type(i).__name__ != enforce_type]:
+            raise ValueError(f'Every element in item_list but be {type(enforce_type).__name__} type, got {i!r} of type {type(i)}')
         
         all_names = [i.name for i in item_list]
         name_counts = Counter(all_names)
@@ -334,3 +334,19 @@ class DetermineBestBy:
     
     def __iter__(self):
         return iter(self.values)
+
+class NamedBoxCox:
+    """ Human-readable representation of a box-cox transformation function.
+    """
+    def __init__(self,name:str,transform:bool):
+        self.name = name
+        self.transform = transform
+
+    def __call__(self,x,lmbda):
+        if self.transform:
+            return [(i**lmbda - 1) / lmbda for i in x] if lmbda != 0 else [np.log(i) for i in x]
+        else:
+            return [(i*lmbda + 1)**(1/lmbda) for i in x] if lmbda != 0 else [np.exp(i) for i in x]
+
+    def __repr__(self):
+        return self.name

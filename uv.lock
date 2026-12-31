@@ -3448,6 +3448,7 @@ test = [
     { name = "dask" },
     { name = "neuralforecast" },
     { name = "pandas-datareader" },
+    { name = "pytest" },
     { name = "shap" },
     { name = "tensorflow" },
 ]
@@ -3477,6 +3478,7 @@ requires-dist = [
     { name = "pandas-datareader", marker = "extra == 'test'" },
     { name = "pmdarima", specifier = "~=2.1" },
     { name = "prophet", marker = "extra == 'prophet'" },
+    { name = "pytest", marker = "extra == 'test'" },
     { name = "scalecast", extras = ["darts"], marker = "extra == 'test'" },
     { name = "scalecast", extras = ["nf"], marker = "extra == 'test'" },
     { name = "scalecast", extras = ["shap"], marker = "extra == 'test'" },

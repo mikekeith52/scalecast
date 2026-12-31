@@ -67,7 +67,7 @@ darts = ['darts']
 greykite = ['greykite']
 prophet = ['prophet']
 tbats = ['tbats']
-test = ['pandas_datareader','scalecast[tf]','scalecast[shap]','scalecast[darts]','scalecast[nf]']
+test = ['pandas_datareader','pytest','scalecast[tf]','scalecast[shap]','scalecast[darts]','scalecast[nf]']
 docs = [
   "sphinx>=7",
   "sphinx-rtd-theme",

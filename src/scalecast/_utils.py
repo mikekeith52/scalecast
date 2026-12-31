@@ -4,8 +4,8 @@ import logging
 import warnings
 import numpy as np
 from scipy import stats
-from typing import Literal, Any, Sequence, TYPE_CHECKING
-from .types import ConfInterval, DynamicTesting
+from typing import Literal, Any, Sequence, Optional, TYPE_CHECKING
+from .types import ConfInterval, DynamicTesting, FIMethod, PositiveInt
 if TYPE_CHECKING:
     from ._Forecaster_parent import Forecaster_parent
 
@@ -60,31 +60,6 @@ class _developer_utils:
             return []
         else:
             return func(x)[:,0]
-
-    @staticmethod
-    def _select_reg_for_direct_forecasting(f:'Forecaster_parent'):
-        return {
-            k:v.to_list() 
-            for k, v in f.current_xreg.items() 
-            if (
-                np.isnan(f.future_xreg[k]).sum() == 0 
-                and len(f.future_xreg[k]) == len(f.future_dates)
-            )
-        }
-
-class NamedBoxCox:
-    def __init__(self,name:str,transform:bool):
-        self.name = name
-        self.transform = transform
-
-    def __call__(self,x,lmbda):
-        if self.transform:
-            return [(i**lmbda - 1) / lmbda for i in x] if lmbda != 0 else [np.log(i) for i in x]
-        else:
-            return [(i*lmbda + 1)**(1/lmbda) for i in x] if lmbda != 0 else [np.exp(i) for i in x]
-
-    def __repr__(self):
-        return self.name
     
 def _tune_test_forecast(
     f:"Forecaster_parent",
@@ -95,12 +70,12 @@ def _tune_test_forecast(
     limit_grid_size:int|ConfInterval,
     suffix:str,
     error:Literal['raise','warn','ignore'],
-    min_grid_size:int = 1,
+    min_grid_size:PositiveInt = 1,
     feature_importance:bool = False,
-    fi_try_order:list[str] = None,
+    fi_try_order:Optional[list[FIMethod]] = None,
     use_progress_bar:bool = False,
     **cvkwargs:Any,
-):
+) -> "Forecaster_parent":
     if use_progress_bar: # notebooks only get progress bar
         from tqdm.notebook import tqdm
     else:
@@ -122,24 +97,23 @@ def _tune_test_forecast(
                 call_me=call_me,
             )
         except Exception as e:
-            if error == 'raise':
-                raise
-            elif error == 'warn':
-                warnings.warn(
-                    f"{m} model could not be evaluated. "
-                    f"Here's the error: {e}",
-                    category=Warning,
-                )
-                continue
-            elif error == 'ignore':
-                continue
-            else:
-                raise ValueError(f'Value passed to error arg not recognized: {error}')
+            match error:
+                case 'raise':
+                    raise
+                case i if i in ('warn','ignore'):
+                    if i == 'warn':
+                        warnings.warn(
+                            f"{m} model could not be evaluated. Here's the error: "
+                            f"{type(e).__name__}: {e}",
+                            category=Warning,
+                        )
+                    continue
+                case i:
+                    raise ValueError(f'Value passed to error arg not recognized: {i}')
         if feature_importance:
             if fi_try_order is None:
-                f.save_feature_importance()
-            else:
-                f.save_feature_importance(try_order=fi_try_order)
+                from .cfg import FI_TRY_ORDER_DEFAULTS
+                fi_try_order = FI_TRY_ORDER_DEFAULTS
+            f.save_feature_importance(try_order=fi_try_order)
 
-boxcox_tr = NamedBoxCox(name='BoxcoxTransform',transform=True)
-boxcox_re = NamedBoxCox(name='BoxcoxRevert',transform=False)
+    return f

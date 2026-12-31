@@ -1,5 +1,5 @@
 from __future__ import annotations
-from .cfg import ESTIMATORS, IGNORE_AS_HYPERPARAMS, COLORS
+from .cfg import ESTIMATORS, IGNORE_AS_HYPERPARAMS, COLORS, FI_TRY_ORDER_DEFAULTS
 from ._utils import _developer_utils, _tune_test_forecast
 from ._Forecaster_parent import Forecaster_parent,ForecastError
 from .types import (
@@ -1534,7 +1534,7 @@ class Forecaster(Forecaster_parent):
         >>> models = ('mlr','mlp','lightgbm')
         >>> f.tune_test_forecast(models,dynamic_testing=False,feature_importance=True)
         """
-        _tune_test_forecast(
+        return _tune_test_forecast(
             f = self,
             models = models,
             cross_validate=cross_validate,
@@ -1548,19 +1548,12 @@ class Forecaster(Forecaster_parent):
             fi_try_order=fi_try_order,
             **cvkwargs,
         )
-        return self
 
     def save_feature_importance(
             self, 
             method:Literal['shap']="shap", 
             on_error:Literal['warn','ignore','raise']="warn", 
-            try_order:Sequence[FIMethod] = [
-                'PermutationExplainer',
-                'TreeExplainer',
-                'LinearExplainer',
-                'KernelExplainer',
-                'SamplingExplainer',
-            ], 
+            try_order:Sequence[FIMethod] = FI_TRY_ORDER_DEFAULTS, 
             masker:Optional["shap.maskers.Masker"] = None,
             verbose:bool = False,
     ):

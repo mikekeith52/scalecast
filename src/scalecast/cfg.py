@@ -15,6 +15,8 @@ from .models import (
     Combo,
 )
 from .typing_utils import NormalizerLike
+from .types import FIMethod
+from typing import get_args
 from sklearn.neural_network import MLPRegressor
 from sklearn.ensemble import GradientBoostingRegressor, RandomForestRegressor
 from xgboost import XGBRegressor
@@ -117,3 +119,4 @@ SERIES_COLORS = [
 
 IGNORE_AS_HYPERPARAMS = ["Xvars", "lags", "test_set_actuals"]
 CLEAR_ATTRS_ON_ESTIMATOR_CHANGE = ["grid","grid_evaluated","best_params","validation_metric_value","actuals"]
+FI_TRY_ORDER_DEFAULTS = list(get_args(FIMethod))
