@@ -8,6 +8,8 @@ from scalecast.util import (
 from test_SeriesTransformer import forecaster
 from test_Forecaster import build_Forecaster
 from test_MVForecaster import build_MVForecaster
+import tempfile
+from pathlib import Path
 
 def mv_forecaster(mvf):
     mvf.set_estimator('elasticnet')
@@ -39,7 +41,10 @@ def test_pipeline():
     f = pipeline.fit_predict(f)
     backtest_results = pipeline.backtest(f)
     backtest_mets = backtest_metrics(backtest_results)
-    backtest_mets.to_excel('../../uv_backtest_results.xlsx')
+
+    with tempfile.TemporaryDirectory() as tmp_dir:
+        tmp_path = Path(tmp_dir)
+        backtest_mets.to_excel(tmp_path/'uv_backtest_results.xlsx')
 
 def test_mvpipeline():
     mvf = build_MVForecaster()
@@ -75,7 +80,10 @@ def test_mvpipeline():
         msis = True,
         m = 12,
     )
-    backtest_mets.to_excel('../../mv_backtest_results.xlsx')
+
+    with tempfile.TemporaryDirectory() as tmp_dir:
+        tmp_path = Path(tmp_dir)
+        backtest_mets.to_excel(tmp_path/'mv_backtest_results.xlsx')
 
 def main():
     test_pipeline()
