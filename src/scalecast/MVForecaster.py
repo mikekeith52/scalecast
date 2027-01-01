@@ -314,7 +314,7 @@ class MVForecaster(Forecaster_parent):
         self.current_dates = self.current_dates.iloc[:-n]
         self.generate_future_dates(fcst_length)
         self.future_xreg = {
-            k:(self.current_xreg[k].to_list()[-n:] + v[:max(0,(fcst_length-n))])[-fcst_length:]
+            k:(self.current_xreg[k].to_list()[-n:] + v[:max(0,(fcst_length-n))])[:fcst_length]
             for k, v in self.future_xreg.items()
         }
         self.current_xreg = {k:v.iloc[:-n].reset_index(drop=True) for k, v in self.current_xreg.items()}
