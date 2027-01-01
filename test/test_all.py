@@ -12,6 +12,7 @@ script_files = [ # comment out scripts to skip testing
     'test_SeriesTransformer',
     'test_SeriesTransformer_detrend',
     'test_util',
+    'test_validation_regressors',
 ]
 
 timestamp = datetime.datetime.today().strftime('%Y%m%d%H%m%S')

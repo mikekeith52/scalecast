@@ -1708,7 +1708,7 @@ class Forecaster(Forecaster_parent):
         self.y = self.y.iloc[:-n]
         self.current_dates = self.current_dates.iloc[:-n]
         self.generate_future_dates(fcst_length)
-        self.future_xreg = {k:(self.current_xreg[k].to_list()[-n:] + v[:max(0,(fcst_length-n))])[-fcst_length:] for k, v in self.future_xreg.items()}
+        self.future_xreg = {k:(self.current_xreg[k].to_list()[-n:] + v[:max(0,(fcst_length-n))])[:fcst_length] for k, v in self.future_xreg.items()}
         self.future_xreg = (
             {k:v[:k.lag_order] + ([np.nan] * (len(self.future_dates) - k.lag_order)) for k, v in self.future_xreg.items() if k in self.list_stored_ar_terms()}|
             {k:v[:] for k, v in self.future_xreg.items() if k not in self.list_stored_ar_terms()}
