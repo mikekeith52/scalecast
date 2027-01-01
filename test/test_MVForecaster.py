@@ -6,6 +6,8 @@ import pandas_datareader as pdr
 import matplotlib.pyplot as plt
 import pickle
 from sklearn.preprocessing import RobustScaler
+from pathlib import Path
+import tempfile
 
 def build_MVForecaster(test_length=24):
     s1 = pdr.get_data_fred('UTUR',start='2000-01-01',end='2022-10-01')
@@ -33,8 +35,10 @@ def test_pickle():
     mvf.set_optimize_on(weighted_series)
     mvf.add_optimizer_func(weighted_series,'weighted')
     mvf.set_optimize_on('weighted')
-    with open('../../mvf.pckl','wb') as pckl:
-        pickle.dump(mvf,pckl)
+    with tempfile.TemporaryDirectory() as tmp_dir:
+        tmp_path = Path(tmp_dir)
+        with open(tmp_path/'mvf.pckl','wb') as pckl:
+            pickle.dump(mvf,pckl)
 
 def test_modeling():
     for tl in (0,36):
@@ -47,10 +51,13 @@ def test_modeling():
 
         models = ('lasso','xgboost')
 
-        mvf.corr_lags('UNRATE','UTUR',lags=5)
-        mvf.corr_lags('UNRATE','UTUR',lags=5,disp='heatmap',annot=True,vmin=-1,vmax=1)
-        plt.savefig('../../corr_lags.png')
-        plt.close()
+        with tempfile.TemporaryDirectory() as tmp_dir:
+            tmp_path = Path(tmp_dir)
+            mvf.corr_lags('UNRATE','UTUR',lags=5)
+            mvf.corr_lags('UNRATE','UTUR',lags=5,disp='heatmap',annot=True,vmin=-1,vmax=1)
+            plt.savefig(tmp_path/'corr_lags.png')
+            plt.close()
+        
         find_optimal_lag_order(mvf)
         find_optimal_coint_rank(mvf,det_order=-1,k_ar_diff=8)
         mvf.tune_test_forecast(
@@ -86,23 +93,26 @@ def test_modeling():
             )
         )
 
-        mvf.plot(ci=True)
-        plt.savefig(f'../../mvf_plot_{tl}.png')
-        plt.close()
+        with tempfile.TemporaryDirectory() as tmp_dir:
+            tmp_path = Path(tmp_dir)
 
-        if tl > 0:
-            mvf.plot_test_set(ci=True)
-            plt.savefig('../../mvf_plot_ts.png')
+            mvf.plot(ci=True)
+            plt.savefig(tmp_path/f'mvf_plot_{tl}.png')
             plt.close()
 
-        mvf.plot_fitted()
-        plt.savefig(f'../../mvf_fvs_{tl}.png')
-        plt.close()
+            if tl > 0:
+                mvf.plot_test_set(ci=True)
+                plt.savefig(tmp_path/'mvf_plot_ts.png')
+                plt.close()
 
-        mvf.export(to_excel=True,out_path='../..',excel_name=f'mv_results_{tl}.xlsx',cis=True)
-        mvf.export_fitted_vals().to_excel('../../mv_fvs.xlsx',index=False)
-        with open('../../mvf.pckl','wb') as pckl:
-            pickle.dump(mvf,pckl)
+            mvf.plot_fitted()
+            plt.savefig(tmp_path/f'mvf_fvs_{tl}.png')
+            plt.close()
+
+            mvf.export(to_excel=True,out_path=tmp_path,excel_name=f'mv_results_{tl}.xlsx',cis=True)
+            mvf.export_fitted_vals().to_excel(tmp_path/'mv_fvs.xlsx',index=False)
+            with open(tmp_path/'mvf.pckl','wb') as pckl:
+                pickle.dump(mvf,pckl)
 
         f1, f2, f3 = break_mv_forecaster(mvf)
 
