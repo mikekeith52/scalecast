@@ -400,8 +400,8 @@ class SKLearnMV:
                 for x in self.predict_with_Xvars:
                     if x.startswith('LAG_'):
                         idx = self.predict_with_Xvars.index(x)
-                        label = x.split('_')[1]
-                        lag_no = int(x.split('_')[-1])
+                        label, lag_no = x.removeprefix('LAG_').rsplit('_',1) # series names can contain underscores
+                        lag_no = int(lag_no)
                         series[label][-lag_no]
                         X[i+1,idx] = series[label][-lag_no]
 

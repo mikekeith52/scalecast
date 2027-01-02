@@ -9,6 +9,7 @@ script_files = [ # comment out scripts to skip testing
     'test_MVForecaster',
     'test_mv_dict_lags',
     'test_multiseries',
+    'test_mv_series_names',
     'test_Pipeline',
     'test_SeriesTransformer',
     'test_SeriesTransformer_detrend',
