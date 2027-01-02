@@ -284,11 +284,12 @@ class SKLearnMV:
             max_lag = 1
             
             for label, lag_val in self.lags.items():
+                lag_val = self._parse_lags(lag_val)
                 if hasattr(lag_val,'__len__'):
                     for i in lag_val:
                         lag_matrix[:,pos] = (
                             [np.nan] * i
-                            + self.f.y[k].to_list()
+                            + self.f.y[label].to_list()
                             + [np.nan]
                             * (lag_matrix.shape[0] - ylen - i)
                         )[:lag_matrix.shape[0]] 
@@ -299,7 +300,7 @@ class SKLearnMV:
                     for i in range(lag_val):
                         lag_matrix[:,pos] = (
                             [np.nan] * (i+1)
-                            + self.f.y[k].to_list()
+                            + self.f.y[label].to_list()
                             + [np.nan]
                             * (lag_matrix.shape[0] - ylen - (i+1))
                         )[:lag_matrix.shape[0]] 

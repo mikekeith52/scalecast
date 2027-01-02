@@ -7,6 +7,7 @@ script_files = [ # comment out scripts to skip testing
     'test_GridGenerator',
     'test_Forecaster',
     'test_MVForecaster',
+    'test_mv_dict_lags',
     'test_multiseries',
     'test_Pipeline',
     'test_SeriesTransformer',
